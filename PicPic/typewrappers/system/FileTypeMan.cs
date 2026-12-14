@@ -82,9 +82,11 @@ namespace PicPic
 					bmp.Save(path, ImageFormat.Tiff);
 					break;
 				case ".ico":
-					using (FileStream fs = new FileStream(path, FileMode.Create, FileAccess.Write))
+					using (MemoryStream icoStream = new MemoryStream())
 					{
-						IcoEngine.ConvertToIcon(bmp, fs);
+						if (!IcoEngine.ConvertToIcon(bmp, icoStream))
+							throw new InvalidOperationException("Failed to convert image to ICO");
+						File.WriteAllBytes(path, icoStream.ToArray());
 					}
 					break;
 				case ".webp":
