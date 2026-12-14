@@ -20,15 +20,20 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !mobileMenu.hidden) setMenu(false, true);
+    if (e.key === "Escape" && !mobileMenu.hidden) setMenu(false, mobileMenu.contains(document.activeElement));
   });
 
   document.addEventListener("click", (e) => {
     if (!mobileMenu.hidden && !header.contains(e.target)) setMenu(false);
   });
 
-  const desktopMq = window.matchMedia("(min-width: 721px)");
-  desktopMq.addEventListener("change", (e) => {
-    if (e.matches && !mobileMenu.hidden) setMenu(false);
+  const mobileMq = window.matchMedia("(max-width: 720px)");
+  mobileMq.addEventListener("change", (e) => {
+    if (e.matches || mobileMenu.hidden) return;
+    const focused = document.activeElement;
+    if (mobileMenu.contains(focused)) {
+      header.querySelector(`.masthead-nav a[href="${focused.getAttribute("href")}"]`)?.focus();
+    }
+    setMenu(false);
   });
 })();
