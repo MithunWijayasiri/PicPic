@@ -1,4 +1,7 @@
-﻿using System.Drawing;
+﻿using PicPic.Library;
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 
 namespace PicPic
@@ -58,9 +61,38 @@ namespace PicPic
 			};
 		}
 
-		public static void Save(Bitmap bmp, string path, string format)
+		public static void Save(Bitmap bmp, string path, string extension)
 		{
-
+			ImageFormatInfo format = ImageFormats.FromExtension(extension);
+			switch (format != null && format.CanSave ? format.DefaultExtension : null)
+			{
+				case ".png":
+					bmp.Save(path, ImageFormat.Png);
+					break;
+				case ".jpg":
+					bmp.Save(path, ImageFormat.Jpeg);
+					break;
+				case ".gif":
+					bmp.Save(path, ImageFormat.Gif);
+					break;
+				case ".bmp":
+					bmp.Save(path, ImageFormat.Bmp);
+					break;
+				case ".tif":
+					bmp.Save(path, ImageFormat.Tiff);
+					break;
+				case ".ico":
+					using (FileStream fs = new FileStream(path, FileMode.Create, FileAccess.Write))
+					{
+						IcoEngine.ConvertToIcon(bmp, fs);
+					}
+					break;
+				case ".webp":
+					WebpWrapper.Save(bmp, path);
+					break;
+				default:
+					throw new NotSupportedException("Cannot save as " + extension);
+			}
 		}
 	}
 }
