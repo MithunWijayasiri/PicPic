@@ -1,198 +1,159 @@
 ---
 name: PicPic Site
-description: "A Windows 11 Fluent Glass landing page where dark Mica and Acrylic chrome frames the picture viewer, crisp light ground surfaces data, and vivid Amber directs action."
+description: "Dark obsidian gradient landing page for PicPic (Windows image viewer): fixed ambient radial washes, frosted dark surfaces, warm amber CTAs, static visual vignettes, and zero interactive demos."
 colors:
-  hero-ground: "#0b1118"
-  card-dark: "#121b26"
-  card-dark-hover: "rgba(245, 158, 11, 0.3)"
-  light-ground: "#f8fafc"
-  card-light: "#ffffff"
-  slate-ink: "#0f172a"
-  ink-muted: "#64748b"
-  hairline-dark: "rgba(255, 255, 255, 0.08)"
-  hairline-light: "#e2e8f0"
+  bg: "#080c13"
+  surface: "rgba(16, 23, 35, 0.72)"
+  surface-solid: "#101723"
+  surface-mat: "#0b111b"
+  surface-hover: "rgba(255, 255, 255, 0.05)"
+  studio: "rgba(7, 10, 16, 0.82)"
+  studio-surface: "rgba(17, 25, 38, 0.85)"
+  rule: "rgba(255, 255, 255, 0.09)"
+  rule-strong: "rgba(255, 255, 255, 0.18)"
+  ink: "#f5f7fa"
+  ink-body: "#c3cbd6"
+  ink-muted: "#8f9bad"
+  studio-muted: "#93a0b3"
   amber: "#f59e0b"
   amber-hover: "#fbbf24"
-  amber-ink: "#0f172a"
-  amber-on-light: "#7a6200"
+  amber-ink: "#090d14"
+  coral: "#ff3d6e"
+  cyan: "#22d3ff"
+  gold: "#ffe14d"
 typography:
-  display:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "clamp(46px, 8vw, 84px)"
+  sans: '"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+  mono: '"JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace'
+  hosting: "Self-hosted in site/assets/fonts/ (PlusJakartaSans-latin.woff2 variable 200-800, JetBrainsMono-*.ttf 400/500/700)"
+  h1:
+    fontSize: "clamp(2.75rem, 6.8vw, 5.15rem)"
     fontWeight: 800
-    lineHeight: 1.02
-    letterSpacing: "-0.035em"
-  headline:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "clamp(30px, 4.6vw, 44px)"
+    lineHeight: 0.98
+    letterSpacing: "-0.045em"
+  h2:
+    fontSize: "clamp(1.85rem, 3.8vw, 2.75rem)"
     fontWeight: 800
-    lineHeight: 1.1
-    letterSpacing: "-0.025em"
-  title:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "20px"
-    fontWeight: 700
-    lineHeight: 1.3
-    letterSpacing: "-0.015em"
+    lineHeight: 1.08
+    letterSpacing: "-0.03em"
+  h3:
+    fontSize: "19px"
+    fontWeight: 800
+    letterSpacing: "-0.02em"
   body:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.65
   label:
-    fontFamily: "JetBrains Mono, ui-monospace, Cascadia Code, Consolas, monospace"
     fontSize: "12px"
-    fontWeight: 500
-    lineHeight: 1.4
-    letterSpacing: "0.1em"
+    fontWeight: 700
+    letterSpacing: "0.08em"
 rounded:
-  sm: "6px"
+  xs: "6px"
+  sm: "8px"
   md: "10px"
-  lg: "14px"
-  xl: "20px"
+  lg: "12px"
+  xl: "16px"
   pill: "999px"
 spacing:
-  xs: "8px"
-  sm: "12px"
-  md: "24px"
-  lg: "48px"
-  section: "96px"
+  wrap: "1120px"
+  navHeight: "64px"
+  gutter: "clamp(20px, 4vw, 36px)"
+  sectionY: "clamp(56px, 7vw, 96px)"
 components:
   button-primary:
-    backgroundColor: "{colors.amber}"
-    textColor: "{colors.amber-ink}"
-    rounded: "{rounded.lg}"
-    padding: "16px 28px"
-    height: "56px"
-  button-ghost:
-    backgroundColor: "rgba(255, 255, 255, 0.06)"
-    textColor: "#ffffff"
-    rounded: "{rounded.lg}"
-    padding: "14px 22px"
-    height: "48px"
+    background: "{colors.amber}"
+    hover: "{colors.amber-hover}"
+    color: "{colors.amber-ink}"
+    radius: "{rounded.pill}"
+    minHeight: "48px"
+    padding: "0 22px"
+  button-secondary:
+    background: "rgba(255, 255, 255, 0.04)"
+    border: "{colors.rule-strong}"
+    color: "{colors.ink}"
+    radius: "{rounded.pill}"
+    minHeight: "48px"
+    padding: "0 22px"
+  card:
+    background: "{colors.surface}"
+    border: "{colors.rule}"
+    radius: "{rounded.xl}"
+    backdropFilter: "blur(12px)"
   chip-format:
-    backgroundColor: "{colors.card-light}"
-    textColor: "{colors.slate-ink}"
-    rounded: "{rounded.sm}"
-    padding: "10px 14px"
+    background: "{colors.surface}"
+    border: "{colors.rule}"
+    radius: "{rounded.sm}"
+    padding: "7px 13px"
 ---
 
 # Design System: PicPic Site
 
-## Overview
+Static GitHub Pages site (`site/index.html`, `site/styles.css`, `site/app.js`). Dark obsidian editorial layout with fixed ambient gradients, frosted translucent panels, amber primary actions, and static CSS visual vignettes. No interactive app demos or viewer mockups.
 
-**Creative North Star: "Windows 11 Fluent Glass"**
+## Palette & Surfaces
 
-PicPic is an agile, native Windows picture viewer built for fluid browsing and editing. The design system translates the Windows 11 Fluent Glass aesthetic to the web: dark Fluent Mica and frosted Acrylic chrome anchor the hero and app preview, while below-the-fold sections transition to a crisp cool slate light ground for effortless reading. Single-action vivid Amber provides focused contrast.
+| Token | Value | Use |
+| :--- | :--- | :--- |
+| `--bg` | `#080c13` | Base page ground, `<meta name="theme-color">` |
+| `--surface` | `rgba(16, 23, 35, 0.72)` | Translucent cards, format chips (`backdrop-filter: blur(12px)`) |
+| `--surface-solid` | `#101723` | Inner vignette layers, spec sheet, output pills |
+| `--surface-mat` | `#0b111b` | Recessed card stages (`.v-stage-*`) |
+| `--studio` | `rgba(7, 10, 16, 0.82)` | Elevated code/directory panels (`.dir-sheet`) |
+| `--studio-surface` | `rgba(17, 25, 38, 0.85)` | Package rows (`.pkg-row`), directory header |
+| `--rule` / `--rule-strong` | `rgba(255, 255, 255, 0.09)` / `0.18` | Section dividers, card/button hairlines |
+| `--ink` / `--ink-body` / `--ink-muted` | `#f5f7fa` / `#c3cbd6` / `#8f9bad` | Headings, body copy, metadata/labels |
+| `--amber` / `--amber-hover` / `--amber-ink` | `#f59e0b` / `#fbbf24` / `#090d14` | Primary CTAs, focus rings, active chips, beta badge |
+| `--coral` / `--cyan` / `--gold` | `#ff3d6e` / `#22d3ff` / `#ffe14d` | Tiny hero kicker dots from `site/assets/picpic-mark.svg` |
 
-The hero presents an interactive-fidelity Windows 11 App Mockup with a native titlebar, window controls, canvas viewport, and a floating Acrylic HUD toolbar. Below the hero, crisp light surfaces, Bento feature cards, and structured format pills present product capabilities cleanly and transparently.
+Ambient background renders via fixed `body::before` (`z-index: -1`, `pointer-events: none`) to avoid scroll jank:
 
-**Key Characteristics:**
-- Dark Fluent Mica / Acrylic hero (`#0b1118`) with ambient radial glow.
-- Interactive-fidelity Windows 11 window mockup with glass chrome and floating HUD.
-- Crisp cool slate light ground (`#f8fafc`) below fold with high-contrast slate ink (`#0f172a`).
-- Bento card grid architecture with subtle hover borders and elevation.
-- Monospace format pills (`JetBrains Mono`) organized by category chips.
-- Vibrant Amber (`#f59e0b`) primary accents; darkened Amber (`#7a6200`) for WCAG AA accessibility on light ground.
-
----
-
-## Colors
-
-A balanced dual-ground palette pairing deep Windows 11 dark acrylic with crisp, modern light surfaces.
-
-### Primary Accents
-- **Amber Primary** (`#f59e0b`): The core interactive action color. Primary download CTA, active state indicator, focus rings on dark surfaces.
-- **Amber Hover** (`#fbbf24`): Elevated hover state for dark-surface primary actions.
-- **Amber Ink** (`#0f172a`): High-contrast dark ink on amber fills.
-- **Amber on Light** (`#7a6200`): Darkened amber formulation for text accents, borders, tags, and focus rings on light backgrounds (ensures 4.5:1+ contrast).
-
-### Dark Surfaces (Hero & Mockup Chrome)
-- **Dark Hero Ground** (`#0b1118`): Deep Mica / Acrylic foundation ground for the hero and preview section.
-- **Dark Card Surface** (`#121b26`): Surface fill for dark panels, floating bars, and mockup window frame.
-- **Dark Hairline** (`rgba(255, 255, 255, 0.08)`): Crisp boundary divider and border on dark grounds.
-- **Dark Hairline Hover** (`rgba(245, 158, 11, 0.3)`): Subtle amber border glow on interactive dark cards.
-
-### Light Surfaces (Bento, Formats, Plugins, Release)
-- **Crisp Light Ground** (`#f8fafc`): Cool slate-tinted ground for readable content bands.
-- **Card Light Surface** (`#ffffff`): Pure white elevated card surfaces on light ground.
-- **Light Hairline** (`#e2e8f0`): Refined card border on light grounds.
-- **Slate Ink** (`#0f172a`): Primary reading ink and headings.
-- **Ink Muted** (`#64748b`): Secondary descriptions, metadata, and helper text.
-
----
+- Upper-left warm amber wash: `radial-gradient(54% 42% at 28% 6%, rgba(245, 158, 11, 0.12), transparent 68%)`
+- Mid-right cyan-blue wash: `radial-gradient(50% 48% at 88% 36%, rgba(26, 118, 178, 0.26), transparent 72%)`
+- Lower-left deep navy wash: `radial-gradient(46% 42% at 12% 76%, rgba(38, 78, 145, 0.19), transparent 70%)`
+- Lower-right subtle coral depth: `radial-gradient(40% 34% at 76% 88%, rgba(255, 61, 110, 0.06), transparent 70%)`
+- Base vertical gradient: `linear-gradient(180deg, #0b111c 0%, #080c13 55%, #06090f 100%)`
 
 ## Typography
 
-**Display & Body Font:** Plus Jakarta Sans (with system-ui, -apple-system, Segoe UI, sans-serif fallback)
-**Data & Code Font:** JetBrains Mono (with ui-monospace, Cascadia Code, Consolas, monospace fallback)
+Self-hosted in `site/assets/fonts/` (`font-display: swap`; zero external CDN requests):
 
-### Hierarchy
-- **Display** (800, `clamp(46px, 8vw, 84px)`, line-height: 1.02, letter-spacing: -0.035em): Hero headline, punchy and commanding.
-- **Headline** (800, `clamp(30px, 4.6vw, 44px)`, line-height: 1.1, letter-spacing: -0.025em): Section headings.
-- **Title** (700, `20px`, line-height: 1.3, letter-spacing: -0.015em): Bento card titles, plugin group headings.
-- **Body** (400, `16px`, line-height: 1.65): Standard reading prose and descriptions.
-- **Label / Data** (500, `12px` or `13px`, line-height: 1.4, letter-spacing: 0.1em uppercase): JetBrains Mono tags, window metadata, release versions, and format chips.
+- Display & UI: `Plus Jakarta Sans` (`PlusJakartaSans-latin.woff2`, variable `200`–`800`; site uses `400`, `700`, `800`)
+- Code, extensions, indices, badges: `JetBrains Mono` (`JetBrainsMono-*.ttf`, `400`, `500`, `700`)
 
----
+| Role | Font | Size | Weight | Tracking / Line |
+| :--- | :--- | :--- | :--- | :--- |
+| Hero `h1` | Plus Jakarta Sans | `clamp(2.75rem, 6.8vw, 5.15rem)` | 800 | `-0.045em` / `0.98` |
+| Release `h2` | Plus Jakarta Sans | `clamp(2.25rem, 5vw, 3.75rem)` | 800 | `-0.04em` / `1.02` |
+| Chapter `h2` | Plus Jakarta Sans | `clamp(1.85rem, 3.8vw, 2.75rem)` | 800 | `-0.03em` / `1.08` |
+| Specimen stat (`19`) | Plus Jakarta Sans | `clamp(4.25rem, 9vw, 6.5rem)` | 800 | `-0.055em` / `0.9` |
+| Card `h3` | Plus Jakarta Sans | `19px` | 800 | `-0.02em` |
+| Body | Plus Jakarta Sans | `16px` (`15px` card body) | 400 | `1.65` (`1.6` card) |
+| Kickers & chapter index | JetBrains Mono | `12px` uppercase | 500–700 | `0.06em`–`0.08em` |
 
-## Windows 11 Fluent App Mockup Specifications
+## Layout & Sections
 
-The hero mockup (`.mockup-wrap`, `.mockup-glow`, `.mockup-window`) models a modern Windows 11 desktop window:
+Container `.wrap`: `max-width: 1120px`, `padding-inline: clamp(20px, 4vw, 36px)`. Chapters separate by `1px solid var(--rule)` and pair a `240px` mono index (`01 / ...`) with title + lead.
 
-1. **Titlebar (`.win-titlebar`):**
-   - Height: 40px, frosted glass background with subtle bottom hairline border.
-   - Title (`.win-title`): 12px Plus Jakarta Sans / JetBrains Mono file title with app identity icon.
-   - Window Controls (`.win-controls`):
-     - Min (`.win-min`), Max (`.win-max`), Close (`.win-close`).
-     - Native Windows 11 vector glyphs with standard hover feedback (red fill for close).
-2. **Canvas Viewport (`.win-canvas`):**
-   - High-resolution sample imagery (`assets/demo-neon-dusk.jpg`) displaying rich color rendering.
-   - Aspect ratio preserved with responsive containment and subtle inner vignette.
-3. **Floating Acrylic HUD Toolbar (`.win-hud`):**
-   - Centered floating pill toolbar anchored to the bottom of the canvas viewport.
-   - Background: `rgba(18, 27, 38, 0.75)` with `backdrop-filter: blur(16px)` and 1px hairline border.
-   - Control buttons (`.win-hud-btn`): Zoom in/out, rotate, 100% scale, fit, slideshow, and inspection info.
-   - Status indicators (`.win-hud-info`): Image dimensions, color depth, and zoom percentage in JetBrains Mono.
+1. **Masthead (`.masthead`):** Sticky `64px` frosted bar (`rgba(8, 12, 19, 0.78)`, `blur(16px)`). Brand mark (`picpic-mark.svg`) + amber `BETA` pill + nav links (`Capabilities`, `Formats`, `Plugins`, `Download`, `GitHub ↗`). Mobile drawer (`#mobileMenu`) controlled by `site/app.js` only.
+2. **Hero (`.hero`):** Asymmetric 2-column grid (`1.25fr 0.85fr`, bottom-aligned). Left: 3 brand dots + platform kicker + `h1`. Right: concise lead (`max-width: 44ch`) + amber primary CTA (`#release`) + translucent outline CTA (GitHub). No viewer mockup.
+3. **01 / Capabilities (`.vignette-grid`):** 12-column bento (`7 + 5` top row, `4 + 4 + 4` bottom row) with static `aria-hidden` visual stages:
+   - Basic editing (`span 7`): crop brackets over `assets/demo-prism-study.jpg` + mono readout.
+   - Slideshow & transparency (`span 5`): dark conic-gradient checkerboard (`#111825` / `#1b2537`, `24px`) behind `assets/picpic-mark.svg`.
+   - Window modes (`span 4`): staggered 3-layer stack; front `Picture-in-picture` card carries amber tint/border.
+   - Image details (`span 4`): monospace `<dl>` key-value spec sheet.
+   - Print, PDF & desktop (`span 4`): pill cluster with amber-tinted `Dark mode` chip.
+4. **02 / Formats (`.specimen-grid`):** `240px` oversized `19` stat beside 3 hairline-divided rows (`Everyday` 11, `Web & vector` 2, `Pro & RAW` 6). Hover shifts format chips to amber tint (`rgba(245, 158, 11, 0.14)`).
+5. **03 / Extensibility (`.plugin-spread`):** `0.95fr 1.05fr` split. Left: hairline catalog links (`A` `qpv-plugins`, `B` plugin guide). Right: frosted `.dir-sheet` showing `%LOCALAPPDATA%\PicPic\plugins`, `API v4` badge, example DLL rows, and note.
+6. **04 / Beta release (`.release-band`):** Deep dark closing band (`rgba(6, 9, 15, 0.72)` + right-side amber glow), anchors `#release` and `#beta`. Left: heading, zip guidance, CTAs. Right: `Self-contained zip` (`win-x64`) and `Framework-dependent zip` (`.NET 8`) `.pkg-row` cards + unsigned beta issue note.
+7. **Footer (`.site-footer`):** Compact single-row bar (`rgba(6, 9, 15, 0.85)`). Preserves copyright, Quick Picture Viewer / Module Art attribution, and `GitHub`, `Issues`, `GPL-3.0` links.
 
----
+## Accessibility & Responsive Rules
 
-## Bento Card & Format Pill Specifications
-
-### Bento Grid (`.bento-grid`)
-- Asymmetric responsive layout combining full-width, two-column (`.bento-col-6`), and single-column feature blocks.
-- Surfaces use `.bento-card` with dark surface fill (`#121b26`) and `#ffffff` headings across both light and dark sections.
-- Rounded corners at `18px` (`border-radius: 18px`) with 1px dark hairline border (`rgba(255, 255, 255, 0.08)`).
-- Icon containers (`.bento-icon`): 48px rounded square with subtle amber stroke or tint.
-
-### Format Chips & Pills (`.formats-box`, `.fmt-pill`)
-- Categorized chip rows (`.chips-row`) grouping formats (e.g., Common, RAW, Web/Vector, Archive/Specialized).
-- Format Pill (`.fmt-pill`):
-  - Font: JetBrains Mono (500, 13px).
-  - Background: Crisp light surface (`#ffffff`) or subtle glass on dark.
-  - Border: 1px `#e2e8f0` with smooth transition on hover (`border-color: #f59e0b`, translateY(-1px)).
-
----
-
-## Elevation & Depth
-
-- **Frosted Acrylic / Glass Backdrop Blur:**
-  - Standard glass chrome: `backdrop-filter: blur(16px) saturate(180%)`.
-  - Floating HUD & taskbar nav: `backdrop-filter: blur(20px)`.
-- **Ambient Radial Glows:**
-  - Mockup backdrop glow (`.mockup-glow`): Subtle radial gradient (`radial-gradient(ellipse at 50% 50%, rgba(245, 158, 11, 0.12) 0%, transparent 70%)`) creating atmospheric depth without visual clutter.
-- **Crisp Hairline Boundaries:**
-  - Clean 1px solid boundaries define every elevated surface (`rgba(255, 255, 255, 0.08)` dark, `#e2e8f0` light).
-  - Preserves precise Windows 11 Fluent geometric discipline.
-
----
-
-## Accessibility & Focus System
-
-- **Dark Surfaces:**
-  - `:focus-visible` utilizes `outline: 2px solid #f59e0b; outline-offset: 3px; border-radius: 4px;`.
-- **Light Surfaces (`.section-light`):**
-  - `:focus-visible` utilizes `outline: 2px solid #7a6200; outline-offset: 3px; border-radius: 4px;`.
-- **Contrast Ratios:**
-  - All body text maintains >= 4.5:1 against respective ground surfaces.
-  - Interactive targets and focus rings maintain >= 3:1 against background colors.
+- **Focus:** Global `:focus-visible` uses `2px solid #fbbf24` (`outline-offset: 3px`, `border-radius: 4px`). Includes `.skip-link` to `#main`.
+- **Contrast:** Body `#c3cbd6` (~11:1), muted `#8f9bad` (~6.3:1), and dark `#090d14` on `#f59e0b` (>10:1) all clear WCAG AA.
+- **Touch targets:** All nav links, buttons, menu toggle, and footer links enforce `min-height: 44px` (`48px` on `.btn`).
+- **Motion & JS fallback:** `prefers-reduced-motion: reduce` disables smooth scroll and transitions. `<noscript>` hides `.menu-btn` and reveals wrapped `.masthead-nav`.
+- **Breakpoints:**
+  - `<= 960px`: Collapse asymmetric/split grids to 1 column; vignette cards become `6 + 6`, `6 + 6`, and full-width `12` for the 5th card.
+  - `<= 720px`: Hide desktop nav, show `.menu-btn`, stack all vignette cards to `span 12`.
+  - `<= 580px`: Stack `.dir-list li` rows vertically left-aligned.
