@@ -50,27 +50,31 @@
   --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
-  /* Warm Archival Paper Palette */
-  --paper: #f4f2ee;
-  --paper-card: #faf9f6;
-  --paper-mat: #eae6de;
-  --rule: #d9d4ca;
-  --rule-strong: #b6afa2;
+  /* Deep Obsidian Gradient Palette */
+  --bg: #080c13;
+  --surface: rgba(16, 23, 35, 0.72);
+  --surface-solid: #101723;
+  --surface-mat: #0b111b;
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --rule: rgba(255, 255, 255, 0.09);
+  --rule-strong: rgba(255, 255, 255, 0.18);
 
-  --ink: #16161c;
-  --ink-hover: #2c2c38;
-  --ink-body: #36342f;
-  --ink-muted: #5d5951;
+  --ink: #f5f7fa;
+  --ink-body: #c3cbd6;
+  --ink-muted: #8f9bad;
 
-  /* Studio Dark Surface */
-  --studio: #141418;
-  --studio-surface: #1c1c22;
-  --studio-rule: rgba(255, 255, 255, 0.11);
-  --studio-rule-strong: rgba(255, 255, 255, 0.24);
-  --studio-ink: #f4f2ee;
-  --studio-muted: #a7a39b;
+  /* Elevated Deep Panel Surface */
+  --studio: rgba(7, 10, 16, 0.82);
+  --studio-surface: rgba(17, 25, 38, 0.85);
+  --studio-rule: rgba(255, 255, 255, 0.09);
+  --studio-rule-strong: rgba(255, 255, 255, 0.2);
+  --studio-ink: #f5f7fa;
+  --studio-muted: #93a0b3;
 
-  /* Brand Punctuation (from picpic-mark.svg) */
+  /* Brand & Action Accents */
+  --amber: #f59e0b;
+  --amber-hover: #fbbf24;
+  --amber-ink: #090d14;
   --coral: #ff3d6e;
   --cyan: #22d3ff;
   --gold: #ffe14d;
@@ -106,14 +110,29 @@ html {
 }
 
 body {
+  position: relative;
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.65;
   color: var(--ink-body);
-  background: var(--paper);
+  background: var(--bg);
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(54% 42% at 28% 6%, rgba(245, 158, 11, 0.12), transparent 68%),
+    radial-gradient(50% 48% at 88% 36%, rgba(26, 118, 178, 0.26), transparent 72%),
+    radial-gradient(46% 42% at 12% 76%, rgba(38, 78, 145, 0.19), transparent 70%),
+    radial-gradient(40% 34% at 76% 88%, rgba(255, 61, 110, 0.06), transparent 70%),
+    linear-gradient(180deg, #0b111c 0%, #080c13 55%, #06090f 100%);
 }
 
 a {
@@ -136,15 +155,9 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--amber-hover);
   outline-offset: 3px;
   border-radius: 4px;
-}
-
-.release-band :focus-visible,
-.site-footer :focus-visible,
-.dir-sheet :focus-visible {
-  outline-color: var(--studio-ink);
 }
 
 .skip-link {
@@ -153,8 +166,8 @@ button {
   left: 16px;
   z-index: 300;
   padding: 10px 16px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--amber);
+  color: var(--amber-ink);
   border-radius: 8px;
   font-size: 14px;
   font-weight: 700;
@@ -176,9 +189,9 @@ button {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(244, 242, 238, 0.9);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(8, 12, 19, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -206,11 +219,14 @@ button {
 
 .brand-tag {
   font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-muted);
-  border: 1px solid var(--rule-strong);
-  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--amber-hover);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  padding: 2px 8px;
   border-radius: 999px;
   line-height: 1.45;
 }
@@ -236,7 +252,7 @@ button {
 
 .masthead-nav a:hover {
   color: var(--ink);
-  background: var(--paper-mat);
+  background: var(--surface-hover);
 }
 
 .masthead-nav .nav-ext {
@@ -255,12 +271,12 @@ button {
 }
 
 .menu-btn:hover {
-  background: var(--paper-mat);
+  background: var(--surface-hover);
 }
 
 .mobile-menu {
   border-top: 1px solid var(--rule);
-  background: var(--paper);
+  background: rgba(8, 12, 19, 0.96);
 }
 
 .mobile-menu-inner {
@@ -282,7 +298,7 @@ button {
 }
 
 .mobile-menu a:hover {
-  background: var(--paper-mat);
+  background: var(--surface-hover);
 }
 
 /* Buttons */
@@ -300,51 +316,31 @@ button {
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
-.btn-ink {
-  background: var(--ink);
-  color: var(--paper);
-  border: 1px solid var(--ink);
+.btn-ink,
+.btn-light {
+  background: var(--amber);
+  color: var(--amber-ink);
+  border: 1px solid var(--amber);
 }
 
-.btn-ink:hover {
-  background: var(--ink-hover);
-  border-color: var(--ink-hover);
+.btn-ink:hover,
+.btn-light:hover {
+  background: var(--amber-hover);
+  border-color: var(--amber-hover);
   transform: translateY(-1px);
 }
 
-.btn-paper {
-  background: transparent;
+.btn-paper,
+.btn-dark-outline {
+  background: rgba(255, 255, 255, 0.04);
   color: var(--ink);
   border: 1px solid var(--rule-strong);
 }
 
-.btn-paper:hover {
-  background: var(--paper-card);
-  border-color: var(--ink);
-  transform: translateY(-1px);
-}
-
-.btn-light {
-  background: var(--studio-ink);
-  color: var(--studio);
-  border: 1px solid var(--studio-ink);
-}
-
-.btn-light:hover {
-  background: #ffffff;
-  border-color: #ffffff;
-  transform: translateY(-1px);
-}
-
-.btn-dark-outline {
-  background: transparent;
-  color: var(--studio-ink);
-  border: 1px solid var(--studio-rule-strong);
-}
-
+.btn-paper:hover,
 .btn-dark-outline:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: var(--studio-ink);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.34);
   transform: translateY(-1px);
 }
 
@@ -388,7 +384,7 @@ button {
 
 .dot-coral { background: var(--coral); }
 .dot-cyan { background: var(--cyan); }
-.dot-gold { background: var(--gold); border: 1px solid rgba(22, 22, 28, 0.18); }
+.dot-gold { background: var(--gold); }
 
 .hero h1 {
   font-size: clamp(2.75rem, 6.8vw, 5.15rem);
@@ -467,12 +463,14 @@ button {
 }
 
 .v-card {
-  background: var(--paper-card);
+  background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 16px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   transition: border-color 0.15s ease;
 }
 
@@ -529,7 +527,7 @@ button {
 
 /* Vignette 1: Crop & Edit Frame */
 .v-stage-crop {
-  background: var(--studio);
+  background: var(--surface-mat);
   padding: 20px;
 }
 
@@ -580,18 +578,18 @@ button {
 
 /* Vignette 2: Checkerboard Transparency */
 .v-stage-checker {
-  background-color: #faf9f6;
+  background-color: #111825;
   background-image: conic-gradient(
-    #e7e2d9 90deg,
-    #faf9f6 90deg 180deg,
-    #e7e2d9 180deg 270deg,
-    #faf9f6 270deg
+    #1b2537 90deg,
+    #111825 90deg 180deg,
+    #1b2537 180deg 270deg,
+    #111825 270deg
   );
   background-size: 24px 24px;
 }
 
 .checker-badge {
-  filter: drop-shadow(0 12px 20px rgba(22, 22, 28, 0.16));
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
 }
 
 .stage-chip {
@@ -602,15 +600,15 @@ button {
   font-size: 12px;
   font-weight: 500;
   color: var(--ink);
-  background: rgba(250, 249, 246, 0.92);
-  border: 1px solid var(--rule);
+  background: rgba(8, 12, 19, 0.84);
+  border: 1px solid var(--rule-strong);
   padding: 3px 9px;
   border-radius: 6px;
 }
 
 /* Vignette 3: Layered Window Modes */
 .v-stage-modes {
-  background: var(--paper-mat);
+  background: var(--surface-mat);
   padding: 24px;
 }
 
@@ -631,9 +629,9 @@ button {
   font-weight: 500;
   padding: 10px 14px;
   border-radius: 8px;
-  border: 1px solid var(--rule-strong);
-  background: var(--paper-card);
-  color: var(--ink);
+  border: 1px solid var(--rule);
+  background: var(--surface-solid);
+  color: var(--ink-body);
 }
 
 .ml-back {
@@ -647,21 +645,21 @@ button {
 
 .ml-front {
   transform: translateX(8px);
-  background: var(--studio);
-  color: var(--studio-ink);
-  border-color: var(--studio);
-  box-shadow: 0 10px 24px -8px rgba(22, 22, 28, 0.35);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber-hover);
+  border-color: rgba(245, 158, 11, 0.42);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.55);
 }
 
 /* Vignette 4: EXIF / Image Details Spec */
 .v-stage-spec {
-  background: var(--paper-mat);
+  background: var(--surface-mat);
   padding: 20px 22px;
 }
 
 .spec-sheet {
   width: 100%;
-  background: var(--paper-card);
+  background: var(--surface-solid);
   border: 1px solid var(--rule);
   border-radius: 10px;
   padding: 4px 14px;
@@ -694,7 +692,7 @@ button {
 
 /* Vignette 5: Print, PDF & Desktop */
 .v-stage-output {
-  background: var(--paper-mat);
+  background: var(--surface-mat);
   padding: 24px;
 }
 
@@ -710,17 +708,17 @@ button {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
-  color: var(--ink);
-  background: var(--paper-card);
+  color: var(--ink-body);
+  background: var(--surface-solid);
   border: 1px solid var(--rule-strong);
   padding: 8px 13px;
   border-radius: 999px;
 }
 
 .output-pills .pill-dark {
-  background: var(--studio);
-  color: var(--studio-ink);
-  border-color: var(--studio);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber-hover);
+  border-color: rgba(245, 158, 11, 0.42);
 }
 
 /* Chapter 02: Formats Specimen */
@@ -791,7 +789,7 @@ button {
   font-size: 13px;
   font-weight: 500;
   color: var(--ink);
-  background: var(--paper-card);
+  background: var(--surface);
   border: 1px solid var(--rule);
   padding: 7px 13px;
   border-radius: 8px;
@@ -799,9 +797,9 @@ button {
 }
 
 .ext-list li:hover {
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber-hover);
+  border-color: rgba(245, 158, 11, 0.45);
 }
 
 /* Chapter 03: Plugins Spread */
@@ -829,7 +827,7 @@ button {
 }
 
 .catalog-link:hover {
-  background: var(--paper-card);
+  background: var(--surface-hover);
   padding-inline: 16px;
 }
 
@@ -876,9 +874,11 @@ button {
 .dir-sheet {
   background: var(--studio);
   color: var(--studio-ink);
-  border: 1px solid var(--studio);
+  border: 1px solid var(--rule-strong);
   border-radius: 16px;
   overflow: hidden;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .dir-head {
@@ -943,11 +943,14 @@ button {
   background: rgba(255, 255, 255, 0.03);
 }
 
-/* Chapter 04: Bold Dark Download Band */
+/* Chapter 04: Dark Download Band */
 .release-band {
   position: relative;
-  background: var(--studio);
+  background:
+    radial-gradient(50% 80% at 82% 50%, rgba(245, 158, 11, 0.09), transparent 72%),
+    rgba(6, 9, 15, 0.72);
   color: var(--studio-ink);
+  border-top: 1px solid var(--rule);
   padding: clamp(64px, 8vw, 108px) 0;
 }
 
@@ -1054,7 +1057,7 @@ button {
 
 /* Footer */
 .site-footer {
-  background: var(--studio);
+  background: rgba(6, 9, 15, 0.85);
   color: var(--studio-muted);
   border-top: 1px solid var(--studio-rule);
   padding: 20px 0;
