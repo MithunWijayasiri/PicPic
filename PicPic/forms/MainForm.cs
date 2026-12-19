@@ -339,6 +339,7 @@ namespace PicPic
 			typeOpsButton.Invoke((MethodInvoker)(() =>
 			{
 				typeOpsButton.Visible = show;
+				typeOpsButton.Tag = type;
 				if (show) typeOpsButton.Text = " " + type + " " + LangMan.Get("type-options");
 			}));
 		}
@@ -743,68 +744,18 @@ namespace PicPic
 		{
 			setSlideshow(false);
 
+			saveFileDialog1.Filter = ImageFormats.GetSaveFilter();
 			if (currentFile != null)
 			{
 				saveFileDialog1.FileName = Path.GetFileNameWithoutExtension(currentFile);
 				saveFileDialog1.InitialDirectory = currentFolder;
 
-				switch (Path.GetExtension(currentFile).ToLower())
-				{
-					case ".png":
-						saveFileDialog1.FilterIndex = 1;
-						break;
-					case ".jpg":
-					case ".jpeg":
-					case ".jpe":
-					case ".jfif":
-					case ".exif":
-						saveFileDialog1.FilterIndex = 2;
-						break;
-					case ".gif":
-						saveFileDialog1.FilterIndex = 3;
-						break;
-					case ".bmp":
-					case ".dib":
-					case ".rle":
-						saveFileDialog1.FilterIndex = 4;
-						break;
-					case ".tiff":
-					case ".tif":
-						saveFileDialog1.FilterIndex = 5;
-						break;
-					case ".ico":
-						saveFileDialog1.FilterIndex = 6;
-						break;
-					case ".webp":
-						saveFileDialog1.FilterIndex = 7;
-						break;
-				}
+				saveFileDialog1.FilterIndex = ImageFormats.GetSaveFilterIndex(Path.GetExtension(currentFile));
 			}
 
 			if (saveFileDialog1.ShowDialog() == DialogResult.OK)
 			{
-				string ext = ".png";
-				switch (saveFileDialog1.FilterIndex)
-				{
-					case 2:
-						ext = ".jpg";
-						break;
-					case 3:
-						ext = ".gif";
-						break;
-					case 4:
-						ext = ".bmp";
-						break;
-					case 5:
-						ext = ".tif";
-						break;
-					case 6:
-						ext = ".ico";
-						break;
-					case 7:
-						ext = ".webp";
-						break;
-				}
+				string ext = ImageFormats.FromSaveFilterIndex(saveFileDialog1.FilterIndex).DefaultExtension;
 				SaveFile(saveFileDialog1.FileName, ext, true);
 
 				setImageChanged(false);
@@ -1218,7 +1169,6 @@ namespace PicPic
 
 		private string[] GetCurrentFiles()
 		{
-			string[] exts = { ".png", ".jpg", ".jpeg", ".jpe", ".jfif", ".exif", ".gif", ".bmp", ".dib", ".rle", ".tiff", ".tif", ".ico", ".webp", ".svg", ".dds", ".tga", ".psd", ".cr2" };
 			List<string> arlist = new List<string>();
 
 			if (currentFolder != null)
@@ -1227,7 +1177,7 @@ namespace PicPic
 				for (int i = 0; i < allFiles.Length; i++)
 				{
 					string ext = Path.GetExtension(allFiles[i]).ToLower();
-					if (exts.Contains(ext)) arlist.Add(allFiles[i]);
+					if (ImageFormats.IsSupported(ext)) arlist.Add(allFiles[i]);
 				}
 			}
 			return arlist.ToArray();
@@ -1689,10 +1639,7 @@ namespace PicPic
 		private void typeOpsButton_Click(object sender, EventArgs e)
 		{
 			Button b = sender as Button;
-			string text = b.Text.Substring(1, b.Text.Length - 1);
-			string type = text.Substring(0, text.IndexOf(' ')).ToLower();
-
-			if (type == "svg")
+			if ((b.Tag as string) == "SVG")
 			{
 				SvgOpsForm sof = new SvgOpsForm(Path.Combine(currentFolder, currentFile),
 					pictureBox.Image.Width,
@@ -2144,9 +2091,7 @@ namespace PicPic
 		{
 			setSlideshow(false);
 			openFileDialog1.Title = LangMan.Get("open-file");
-			openFileDialog1.Filter = LangMan.Get("all-image-formats") +
-				" (*.png, *.jpg, *.jpeg, *.jpe, *.jfif, *.exif, *.gif, *.bmp, *.dib, *.rle, *.tiff, *.tif, *.ico, *.webp, *.svg, *.dds, *.tga, *.psd, *.cr2) | *.png; *.jpg; *.jpeg; *.jpe; *.jfif; *.exif; *.gif; *.bmp, *.dib; *.rle; *.tiff; *.tif; *.ico; *.webp; *.svg; *.dds; *.tga; *.psd; *.cr2; |PNG (*.png)|*.png|JPG (*.jpg, *.jpeg, *.jpe, *.jfif, *.exif)|*.jpg; *.jpeg; *.jpe; *.jfif; *.exif|GIF (*.gif)|*.gif|BMP (*.bmp, *.dib, *.rle)|*.bmp; *.dib; *.rle|TIF (*.tiff, *.tif)|*.tiff; *.tif|ICO (*.ico)|*.ico|WEBP (*.webp)|*.webp|SVG (*.svg)|*.svg|DirectDraw Surface (*.dds)|*.dds|Targa (*.tga)|*.tga|Photoshop Document (*.psd)|*.psd|Canon Digital Camera Raw (*.cr2)|*.cr2|" +
-				LangMan.Get("all-files") + " (*.*)|*.*";
+			openFileDialog1.Filter = ImageFormats.GetOpenFilter(LangMan.Get("all-image-formats"), LangMan.Get("all-files"));
 
 			if (openFileDialog1.ShowDialog() == DialogResult.OK)
 			{
@@ -2510,27 +2455,8 @@ namespace PicPic
 		{
 			setSlideshow(false);
 
-			bool needSaveAs = true;
 			string ext = Path.GetExtension(currentFile).ToLower();
-			switch (ext)
-			{
-				case ".png":
-				case ".jpg":
-				case ".jpeg":
-				case ".jpe":
-				case ".jfif":
-				case ".exif":
-				case ".gif":
-				case ".bmp":
-				case ".dib":
-				case ".rle":
-				case ".tiff":
-				case ".tif":
-				case ".ico":
-				case ".webp":
-					needSaveAs = false;
-					break;
-			}
+			bool needSaveAs = !ImageFormats.CanSave(ext);
 			if (needSaveAs)
 			{
 				saveAsBtn.PerformClick();
@@ -2552,54 +2478,7 @@ namespace PicPic
 					pictureBox.Image = null;
 				}
 
-				using (MemoryStream memory = new MemoryStream())
-				{
-					using (FileStream fs = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite))
-					{
-						byte[] bytes;
-						switch (ext)
-						{
-							case ".png":
-								bmpToSave.Save(memory, ImageFormat.Png);
-								bytes = memory.ToArray();
-								fs.Write(bytes, 0, bytes.Length);
-								break;
-							case ".jpg":
-							case ".jpeg":
-							case ".jpe":
-							case ".jfif":
-							case ".exif":
-								bmpToSave.Save(memory, ImageFormat.Jpeg);
-								bytes = memory.ToArray();
-								fs.Write(bytes, 0, bytes.Length);
-								break;
-							case ".gif":
-								bmpToSave.Save(memory, ImageFormat.Gif);
-								bytes = memory.ToArray();
-								fs.Write(bytes, 0, bytes.Length);
-								break;
-							case ".bmp":
-							case ".dib":
-							case ".rle":
-								bmpToSave.Save(memory, ImageFormat.Bmp);
-								bytes = memory.ToArray();
-								fs.Write(bytes, 0, bytes.Length);
-								break;
-							case ".tiff":
-							case ".tif":
-								bmpToSave.Save(memory, ImageFormat.Tiff);
-								bytes = memory.ToArray();
-								fs.Write(bytes, 0, bytes.Length);
-								break;
-							case ".ico":
-								IcoEngine.ConvertToIcon(bmpToSave, memory);
-								break;
-							case ".webp":
-								WebpWrapper.Save(bmpToSave, path);
-								break;
-						}
-					}
-				}
+				FileTypeMan.Save(bmpToSave, path, ext);
 			}
 		}
 

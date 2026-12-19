@@ -12,12 +12,12 @@ Architecture only: project structure, build/run commands, dependencies, conventi
 |:--|:--|
 | `PicPic/` | App project (`PicPic.csproj`, WinExe). |
 | `PicPic/forms/` | Forms: `MainForm` (viewer), `SettingsForm`, `AboutForm`, `InfoForm`, `MiniViewForm`, `PrintForm`, `PluginManForm`, … |
-| `PicPic/typewrappers/` | Format decoders/encoders. Dispatch in `system/FileTypeMan.cs` (switch on extension). |
+| `PicPic/typewrappers/` | Format decoders/encoders. Dispatch in `system/FileTypeMan.cs` (`Open`, `Save`; switch on extension). Supported extensions live in `PicPic.Library/Managers/ImageFormats.cs`. |
 | `PicPic/typewrappers/engines/` | In-repo engines: `WebpEngine.cs` (libwebp P/Invoke), `IcoEngine.cs`. |
 | `PicPic/languages/` | `lang_<code>.resx` UI strings (14 languages), read via `LangMan.Get(key)` (ResourceManager; no generated `.Designer.cs`). |
 | `PicPic/resources/` | Icons, images, `dlls/` (libwebp x86/x64, SimplePsd). |
 | `PicPic.Library/` | Vendored from ModuleArt/quick-library @ `ffe09a3` (GPL-3). Custom `Qlib*` controls, `ThemeMan`, `LangMan`, `NativeMan`, `UpdateMan`, `PluginMan` (plugins in `%LOCALAPPDATA%\PicPic\plugins`, scanned from disk), `PluginInstaller` (zip manifest/install validation). Owned code now — edit freely. |
-| `PicPic.Library.Tests/` | xUnit (`net8.0-windows`) logic tests for plugin manifest validation, install compatibility, folder scan, icons. Builds zips in temp dirs; no UI automation. |
+| `PicPic.Library.Tests/` | xUnit (`net8.0-windows`) logic tests for plugin manifest validation, install compatibility, folder scan, icons, image format registry. Builds zips in temp dirs; no UI automation. |
 | `docs/plugins.md` | Plugin author/user guide (API v4, manifest, zip layout). |
 | `assets/` | Brand icon pack (source of truth): SVGs, `png/`, `favicon.ico`, `picpic.ico` (app icon, 16–256). |
 | `libs/SimplePsd.dll` | PSD decoder (HintPath reference). |
@@ -49,7 +49,7 @@ Warnings are errors (`TreatWarningsAsErrors` in every csproj). Existing warnings
 - UI layout in `*.Designer.cs`, logic in code-behind. Edit Designer files by hand; no Visual Studio required.
 - Formatting: run `dotnet format whitespace` before pushing; CI fails on diffs. Reformat-only commits → add SHA to `.git-blame-ignore-revs`.
 - Don't enable `Nullable`/`ImplicitUsings` project-wide (legacy code floods warnings).
-- Formats: decoder per type wrapper registered in `FileTypeMan`. Extension list currently duplicated in `MainForm.cs` (`GetCurrentFiles`, open-dialog filter, save switches) → keep in sync until centralized.
+- Formats: `PicPic.Library/Managers/ImageFormats.cs` owns the extension list (open/save dialog filters, save eligibility, save filter index). New format → add an entry there, a decoder wrapper registered in `FileTypeMan.Open`, and an encoder case in `FileTypeMan.Save` if `canSave`. No extension literals in `MainForm`.
 - New user-visible strings → add key to every `languages/lang_*.resx` (English text as fallback).
 - No network calls to ModuleArt endpoints. No new heavy runtimes (Chromium, WebView2, Magick.NET).
 - Keep GPL-3 and Module Art copyright notices; add PicPic notices alongside.

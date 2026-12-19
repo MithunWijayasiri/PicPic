@@ -153,9 +153,6 @@
 			// saveFileDialog1
 			// 
 			this.saveFileDialog1.FileName = "Image";
-			this.saveFileDialog1.Filter = "PNG (*.png)|*.png|JPG (*.jpg, *.jpeg, *.jpe, *.jfif, *.exif)|*.jpg|GIF (*.gif)|*." +
-	"gif|BMP (*.bmp, *.dib, *.rle)|*.bmp|TIF (*.tiff, *.tif)|*.tiff|ICO (*.ico)|*.ico" +
-	"|WEBP (*.webp)|*.webp";
 			// 
 			// statusStrip1
 			// 
