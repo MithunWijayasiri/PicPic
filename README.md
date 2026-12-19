@@ -8,10 +8,10 @@
   A fast, minimal image viewer for Windows.
 </p>
 
-> [!IMPORTANT]
-> PicPic is in early development. Beta builds are on the [Releases](https://github.com/MithunWijayasiri/PicPic/releases) page.
+> [!WARNING]
+> **This project is archived and no longer maintained.** I only wanted a lightweight image viewer, and [dragonofmercy/image-viewer](https://github.com/dragonofmercy/image-viewer) already does that, so there is no need to build my own. Please use it instead. Existing builds remain on the [Releases](https://github.com/MithunWijayasiri/PicPic/releases) page.
 
-PicPic is a fork of [Quick Picture Viewer](https://github.com/ModuleArt/quick-picture-viewer) by Module Art, which is no longer maintained. It is being modernized with a cleaner, distraction-free UI, modern .NET, and support for newer image formats.
+PicPic is a fork of [Quick Picture Viewer](https://github.com/ModuleArt/quick-picture-viewer) by Module Art, which is no longer maintained. It aimed for a cleaner, distraction-free UI, modern .NET, and support for newer image formats.
 
 ## Features
 
@@ -37,10 +37,6 @@ git clone https://github.com/MithunWijayasiri/PicPic
 cd PicPic
 dotnet build
 ```
-
-## Bug reports
-
-Open an [issue](https://github.com/MithunWijayasiri/PicPic/issues/new) with your Windows version, the PicPic version or commit, and steps to reproduce. A screenshot or screen recording helps.
 
 ## Credits
 
