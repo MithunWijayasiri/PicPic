@@ -5,7 +5,9 @@ import { FocusReturn } from "widgets/menu-flyout.slint";
 import { ProgressRing } from "widgets/progress-ring.slint";
 import { Icon } from "widgets/icon.slint";
 import { TipState, ToolTipOverlay } from "widgets/tooltip.slint";
-import { Footer, Commands, AppState } from "footer.slint";
+import { Commands, AppState } from "app-state.slint";
+import { BarRect } from "widgets/app-bar-button.slint";
+import { NavButton } from "widgets/nav-button.slint";
 import { ImageView } from "image-view.slint";
 import { IconStrip, IconSizeItem } from "icon-strip.slint";
 import { InfoPane, InfoFields } from "info-pane.slint";
@@ -18,7 +20,8 @@ import { Palette } from "std-widgets.slint";
 
 export { Theme } from "theme.slint";
 export { Tr } from "tr.slint";
-export { Commands, AppState } from "footer.slint";
+export { Commands, AppState } from "app-state.slint";
+export { BarRect } from "widgets/app-bar-button.slint";
 export { IconSizeItem } from "icon-strip.slint";
 export { InfoFields } from "info-pane.slint";
 export { CropLayout } from "cropper.slint";
@@ -28,6 +31,9 @@ export { Links } from "widgets/hyperlink-button.slint";
 
 export component MainWindow inherits Window {
     in property <string> title-text;
+    // The bar's own text: the title without the product name, and the place of the file in its folder.
+    in property <string> file-name: "PicPic";
+    in property <string> position-text;
     // `maximized` is the builtin Window property (in-out), kept in sync with the native state by the winit backend.
     in property <bool> window-active: true;
     // 0 = none, 1 = minimize, 2 = maximize, 3 = close; driven by the frame subclass.
@@ -36,6 +42,12 @@ export component MainWindow inherits Window {
     // Read by the native hit-test in frame.rs.
     out property <length> title-bar-height: 48px;
     out property <length> caption-buttons-width: 3 * 46px;
+    // Where the bar's buttons are, for the same hit-test: none under a dialog or in fullscreen, so the whole bar drags.
+    out property <[BarRect]> bar-buttons: root.dialog-open || AppState.fullscreen ? [] : title-bar.button-rects;
+    callback bar-buttons-changed();
+    changed bar-buttons => {
+        root.bar-buttons-changed();
+    }
     // Image area, driven by image_host.rs.
     in property <image> view-source;
     in property <length> view-x;
@@ -252,13 +264,23 @@ export component MainWindow inherits Window {
         }
 
         VerticalLayout {
-            if !AppState.fullscreen: TitleBar {
-                height: root.title-bar-height;
-                title-text: root.title-text;
+            // Hidden, not removed, in fullscreen: `bar-buttons` reads it.
+            title-bar := TitleBar {
+                visible: !AppState.fullscreen;
+                height: AppState.fullscreen ? 0px : root.title-bar-height;
+                file-name: root.file-name;
+                position-text: root.position-text;
+                menu-room: root.height - root.title-bar-height - 8px;
             }
-            // Content row.
+            // Content row: the picture area, and the info pane beside it. Placed by hand: in a layout the pane would change the window's
+            // minimum width, and on Windows winit grows this frameless window by a caption's height each time a size limit changes.
+            Rectangle {
+            vertical-stretch: 1;
+            // Its hover, which its children share, shows previous / next.
+            picture-area := TouchArea {
+            x: 0px;
+            width: parent.width - info-slot.width;
             image-view := ImageView {
-                vertical-stretch: 1;
                 source: root.view-source;
                 img-x: root.view-x;
                 img-y: root.view-y;
@@ -370,15 +392,51 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                     }
                 }
-                // XAML SplitView pane: overlays the right edge, slides in over the image.
+            }
+            // Previous / next, faded in while the pointer is over the picture area. They take the press, so it pans nothing.
+            for nav in [
+                { left: true, glyph: "\u{F2AA}", key: "FOOTER_TOOLBAR_IMAGE_PREVIOUS", shortcut: "Left" },
+                { left: false, glyph: "\u{F2B0}", key: "FOOTER_TOOLBAR_IMAGE_NEXT", shortcut: "Right" },
+            ]: NavButton {
+                x: nav.left ? 16px : picture-area.width - self.width - 16px;
+                y: (picture-area.height - self.height) / 2;
+                opacity: AppState.navigate && !root.cropping && picture-area.has-hover ? 1 : 0;
+                animate opacity { duration: 140ms; }
+                visible: self.opacity > 0;
+                glyph: nav.glyph;
+                label: Tr.t(nav.key);
+                shortcut: nav.shortcut;
+                clicked => {
+                    // A button that is fading out still takes clicks.
+                    if AppState.navigate {
+                        if nav.left {
+                            Commands.previous();
+                        } else {
+                            Commands.next();
+                        }
+                    }
+                }
+                back => {
+                    if AppState.navigate { Commands.previous(); }
+                }
+                forward => {
+                    if AppState.navigate { Commands.next(); }
+                }
+            }
+            }
+            // Slides in beside the picture, which shrinks with it.
+            info-slot := Rectangle {
+                x: parent.width - self.width;
+                // Animated as a fraction: animating a position itself made the pane trail behind the edge while the window was resized.
+                property <float> shown: AppState.info-open ? 1 : 0;
+                animate shown { duration: 200ms; easing: ease-out; }
+                width: 272px * self.shown;
+                visible: self.shown > 0;
+                clip: true;
                 InfoPane {
-                    // Animated as a fraction: animating x itself made the pane trail behind the edge while the window was resized.
-                    property <float> shown: AppState.info-open ? 1 : 0;
-                    animate shown { duration: 200ms; easing: ease-out; }
-                    x: parent.width - self.width * self.shown;
+                    x: 0px;
                     y: 0px;
                     height: parent.height;
-                    visible: self.x < parent.width;
                     info: root.info;
                     close => {
                         AppState.info-open = false;
@@ -392,7 +450,7 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            if !AppState.fullscreen: Footer { }
+            }
         }
 
         error-dialog := ErrorDialog {

@@ -13,6 +13,8 @@ pub struct Inputs {
     pub modified: bool,
     pub has_path: bool,
     pub folder_count: usize,
+    /// Index of the shown file in the folder list; `None` while the list does not hold it.
+    pub folder_position: Option<usize>,
     pub has_icon_sizes: bool,
     /// Still drawn from its vector source (an SVG): editing would turn it into a raster.
     pub vector: bool,
@@ -25,6 +27,7 @@ pub struct Flags {
     pub transform: bool,
     pub save_direct: bool,
     pub open: bool,
+    pub paste: bool,
     pub file_info: bool,
     pub navigate: bool,
     pub icon_strip: bool,
@@ -45,6 +48,7 @@ pub fn flags(i: &Inputs) -> Flags {
         transform: enabled && !i.vector,
         save_direct: enabled && i.modified,
         open: !i.saving,
+        paste: !i.saving && !i.loading,
         file_info: enabled && i.has_path,
         navigate: !i.cropping && !i.saving && i.folder_count > 1,
         // Fullscreen hides the strip in main.slint.
@@ -63,6 +67,17 @@ pub fn title_prefix(i: &Inputs, loading_text: &str, pasted_text: &str) -> Option
     }
     let name = i.file_name.as_deref().filter(|_| i.has_path).unwrap_or(pasted_text);
     Some(if i.modified { format!("\u{25CF} {name}") } else { name.to_string() })
+}
+
+/// Place of the shown file in its folder, counted from 1, and the number of files: `None` for pasted content, a single
+/// picture or a folder not listed yet.
+pub fn position(i: &Inputs) -> Option<(usize, usize)> {
+    i.folder_position.filter(|_| i.has_path && i.folder_count > 1).map(|at| (at + 1, i.folder_count))
+}
+
+/// `format` with `{0}` as the place and `{1}` as the count.
+pub fn position_text(format: &str, at: usize, of: usize) -> String {
+    format.replace("{0}", &at.to_string()).replace("{1}", &of.to_string())
 }
 
 /// What Escape closes (`Context.EscapeAction`). An open dialog closes itself: its Escape never reaches this.
@@ -140,6 +155,7 @@ mod tests {
                 transform: false,
                 save_direct: false,
                 open: true,
+                paste: true,
                 file_info: false,
                 navigate: false,
                 icon_strip: false,
@@ -214,6 +230,7 @@ mod tests {
                 transform: false,
                 save_direct: false,
                 open: true,
+                paste: true,
                 file_info: false,
                 navigate: false,
                 icon_strip: false,
@@ -237,6 +254,7 @@ mod tests {
                 transform: false,
                 save_direct: false,
                 open: false,
+                paste: false,
                 file_info: false,
                 navigate: false,
                 icon_strip: false,
@@ -245,6 +263,41 @@ mod tests {
         );
         assert!(flags(&file()).open);
         assert_eq!(title_prefix(&i, "L", "P").as_deref(), Some("\u{25CF} a.png"));
+    }
+
+    #[test]
+    fn position_counts_from_one_in_a_folder_of_several() {
+        let i = Inputs {
+            folder_position: Some(11),
+            folder_count: 48,
+            ..file()
+        };
+        assert_eq!(position(&i), Some((12, 48)));
+        // Pasted content keeps the folder list, a lone picture has nothing to count, and an unlisted file has no place.
+        assert_eq!(position(&Inputs { has_path: false, ..i.clone() }), None);
+        assert_eq!(
+            position(&Inputs {
+                folder_count: 1,
+                folder_position: Some(0),
+                ..file()
+            }),
+            None
+        );
+        assert_eq!(position(&Inputs { folder_position: None, ..i }), None);
+        assert_eq!(position(&Inputs::default()), None);
+    }
+
+    #[test]
+    fn position_text_fills_both_places() {
+        assert_eq!(position_text("{0} of {1}", 12, 48), "12 of 48");
+        assert_eq!(position_text("{1}: {0}", 1, 2), "2: 1");
+    }
+
+    #[test]
+    fn paste_waits_for_a_load() {
+        assert!(flags(&file()).paste);
+        assert!(!flags(&Inputs { loading: true, ..file() }).paste);
+        assert!(flags(&Inputs::default()).paste);
     }
 
     #[test]

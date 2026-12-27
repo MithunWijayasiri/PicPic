@@ -17,13 +17,16 @@ use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, MONITOR_DEFAULTTONULL, MonitorFromPoint, ReleaseDC, SelectObject,
 };
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SendMessageW, SetWindowPos, WM_NCHITTEST};
 use windows::core::BOOL;
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(25);
+/// The window's minimum width in logical px, as `frame.rs` sets it.
+const MIN_WIDTH: f32 = 768.0;
 /// Parent of the private registry keys, one per running app.
 const REGISTRY_PARENT: &str = r"SOFTWARE\PicPic E2E Tests";
 const LANGUAGE: &str = "en-US";
@@ -35,6 +38,7 @@ pub const ESCAPE: &str = "\u{1b}";
 pub const RIGHT: &str = "\u{f703}";
 pub const F1: &str = "\u{f704}";
 pub const F10: &str = "\u{f70d}";
+pub const F11: &str = "\u{f70e}";
 
 /// One app at a time: another window taking the focus would close menus and drop held modifier keys.
 static ONE_APP: Mutex<()> = Mutex::new(());
@@ -135,13 +139,80 @@ impl App {
         self.call("query_element_descendants", json!({ "elementHandle": self.root, "queryStack": query }))["elementHandles"].get(0).cloned()
     }
 
+    /// Moves the pointer, in logical px of the window.
+    #[track_caller]
+    fn point_at(&self, x: f64, y: f64) {
+        self.call("move_pointer", json!({ "windowHandle": self.window, "position": { "x": x, "y": y } }));
+    }
+
+    /// Puts the pointer over the picture area, which shows previous / next.
+    #[track_caller]
+    pub fn hover_picture(&self) {
+        self.point_at(200.0, 150.0);
+    }
+
+    /// Moves the pointer to the corner of the title bar, left of the menu button: nothing is hovered.
+    #[track_caller]
+    pub fn leave_picture(&self) {
+        self.point_at(1.0, 1.0);
+    }
+
     /// Clicks the button named by a string key, then takes the pointer off it: no hover color or tooltip is left behind.
     #[track_caller]
     pub fn click(&self, key: &str) {
         let label = self.string(key);
         let button = self.wait(&format!("the button {label:?}"), |app| app.find("Button", &label));
         self.call("click_element", json!({ "elementHandle": button }));
-        self.call("move_pointer", json!({ "windowHandle": self.window, "position": { "x": 1.0, "y": 60.0 } }));
+        self.leave_picture();
+    }
+
+    #[track_caller]
+    pub fn wait_button_gone(&self, key: &str) {
+        let label = self.string(key);
+        self.wait(&format!("the button {label:?} to go away"), |app| app.find("Button", &label).is_none().then_some(()));
+    }
+
+    /// What Windows is told is at the middle of the button named by a string key (`WM_NCHITTEST`); None while it is not there.
+    pub fn hit_button(&self, key: &str) -> Option<u32> {
+        self.hit(&self.find("Button", &self.string(key))?)
+    }
+
+    /// The same for a text shown as such.
+    pub fn hit_text(&self, text: &str) -> Option<u32> {
+        self.hit(&self.find("Text", text)?)
+    }
+
+    fn hit(&self, element: &Value) -> Option<u32> {
+        let properties = self.try_call("get_element_properties", json!({ "elementHandle": element })).ok()?;
+        // Zeros are left out of the answer.
+        let number = |group: &str, name: &str| properties[group][name].as_f64().unwrap_or(0.0);
+        let hwnd = self.hwnd()?;
+        let scale = f64::from(unsafe { GetDpiForWindow(hwnd) }) / 96.0;
+        let mut point = POINT {
+            x: ((number("absolutePosition", "x") + number("size", "width") / 2.0) * scale) as i32,
+            y: ((number("absolutePosition", "y") + number("size", "height") / 2.0) * scale) as i32,
+        };
+        unsafe { ClientToScreen(hwnd, &mut point).ok().ok()? };
+        // Screen coordinates, x in the low word.
+        let lparam = (point.x as u16 as u32 | (point.y as u16 as u32) << 16) as i32 as isize;
+        Some(unsafe { SendMessageW(hwnd, WM_NCHITTEST, None, Some(LPARAM(lparam))) }.0 as u32)
+    }
+
+    /// Makes the window as narrow as the user can (the frame's minimum, which a resize from code would pass), and returns once it is.
+    #[track_caller]
+    pub fn narrow(&self) {
+        let hwnd = self.hwnd().expect("a window");
+        let mut before = RECT::default();
+        unsafe {
+            let narrowest = (MIN_WIDTH * GetDpiForWindow(hwnd) as f32 / 96.0).round() as i32;
+            GetWindowRect(hwnd, &mut before).expect("the window rect");
+            SetWindowPos(hwnd, None, 0, 0, narrowest, before.bottom - before.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE).expect("resize the window");
+        }
+        self.wait("a narrower window", |app| {
+            let mut now = RECT::default();
+            unsafe { GetWindowRect(app.hwnd()?, &mut now).ok()? };
+            (now.right - now.left < before.right - before.left).then_some(())
+        });
     }
 
     /// Presses `key` with `modifiers` held.
@@ -272,7 +343,7 @@ impl App {
     pub fn screenshot(&self, state: &str) {
         assert!(self.on_screen(), "the window does not fit on the screen: the screenshot would be cut off");
         let mut last = (RgbaImage::default(), Instant::now());
-        let settled = self.wait("the window to stop changing", |app| {
+        let settled = self.wait(&format!("the window to stop changing for {state}"), |app| {
             let image = app.capture()?;
             if image != last.0 {
                 last = (image, Instant::now());

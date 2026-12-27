@@ -10,6 +10,7 @@ mod file_info;
 mod fonts;
 mod frame;
 mod geometry;
+mod hit_test;
 mod image_host;
 mod install;
 mod launch;
@@ -141,18 +142,6 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.global::<Commands>().on_quit(move || {
         if let Some(ui) = weak.upgrade() {
             ui.window().dispatch_event(WindowEvent::CloseRequested);
-        }
-    });
-    let weak = ui.as_weak();
-    ui.global::<Commands>().on_theme_light(move || {
-        if let Some(ui) = weak.upgrade() {
-            choose_theme(&ui, ThemeSetting::Light);
-        }
-    });
-    let weak = ui.as_weak();
-    ui.global::<Commands>().on_theme_dark(move || {
-        if let Some(ui) = weak.upgrade() {
-            choose_theme(&ui, ThemeSetting::Dark);
         }
     });
     // Shown here so the native window exists: the frame hides it until its first frame is painted (no white flash).

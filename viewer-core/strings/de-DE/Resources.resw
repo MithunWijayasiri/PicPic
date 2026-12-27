@@ -156,9 +156,6 @@
   <data name="FOOTER_TOOLBAR_IMAGE_NEXT" xml:space="preserve">
     <value>Nächstes Bild</value>
   </data>
-  <data name="FOOTER_TOOLBAR_TRANSFORM_MENU" xml:space="preserve">
-    <value>Bild transformieren</value>
-  </data>
   <data name="FOOTER_TOOLBAR_TRANSFORM_CROP" xml:space="preserve">
     <value>Bild zuschneiden</value>
   </data>
@@ -250,7 +247,7 @@
     <value>Kleinere Größe</value>
   </data>
   <data name="FOOTER_TOOLBAR_EDIT_EXTERNAL" xml:space="preserve">
-    <value>Bild in einem externen Editor öffnen</value>
+    <value>In anderer App bearbeiten</value>
   </data>
   <data name="FILE_INFORMATION_NAME_TIP" xml:space="preserve">
     <value>In externem Editor öffnen</value>
@@ -266,5 +263,17 @@
   </data>
   <data name="SETTINGS_FIELD_EDITOR_BROWSE" xml:space="preserve">
     <value>Durchsuchen...</value>
+  </data>
+  <data name="MENU_COPY" xml:space="preserve">
+    <value>Kopieren</value>
+  </data>
+  <data name="MENU_PASTE" xml:space="preserve">
+    <value>Einfügen</value>
+  </data>
+  <data name="MENU_FULLSCREEN" xml:space="preserve">
+    <value>Vollbild</value>
+  </data>
+  <data name="TITLEBAR_POSITION" xml:space="preserve">
+    <value>{0} von {1}</value>
   </data>
 </root>

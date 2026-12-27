@@ -6,8 +6,9 @@ mod app;
 
 use std::path::PathBuf;
 
-use app::{ALT, App, CONTROL, ESCAPE, F1, F10, RIGHT, Shown, picture};
+use app::{ALT, App, CONTROL, ESCAPE, F1, F10, F11, RIGHT, Shown, picture};
 use viewer_core::settings::Theme;
+use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTCLIENT};
 
 /// A temp folder of test pictures, deleted on drop.
 struct Pictures(tempfile::TempDir);
@@ -51,13 +52,68 @@ fn next_and_previous_walk_the_folder() {
         app.wait_title(name, |title| title.starts_with(name));
         app.wait_shown(name, |shown| shown.quarters == quarters);
     };
+    // The buttons are over the picture, and only while the pointer is there.
+    let click = |key: &str| {
+        app.hover_picture();
+        app.click(key);
+    };
     shows(1);
-    app.click("FOOTER_TOOLBAR_IMAGE_NEXT");
+    app.wait_text("2 of 3");
+    click("FOOTER_TOOLBAR_IMAGE_NEXT");
     shows(2);
-    app.click("FOOTER_TOOLBAR_IMAGE_PREVIOUS");
+    app.wait_text("3 of 3");
+    click("FOOTER_TOOLBAR_IMAGE_PREVIOUS");
     shows(1);
-    app.click("FOOTER_TOOLBAR_IMAGE_PREVIOUS");
+    click("FOOTER_TOOLBAR_IMAGE_PREVIOUS");
     shows(0);
+}
+
+/// The buttons of the bar reach the app; the rest of it is the window's caption, so it drags, maximizes and has the system menu.
+#[test]
+fn bar_buttons_are_clickable_and_the_rest_drags() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    pictures.add("second.png", 320, 200, [0, 1, 2, 3]);
+    let app = App::start("hit", Theme::Dark, Some(&file));
+    app.wait_shown("the picture", |_| true);
+    app.wait_text("1 of 2");
+    let buttons = [
+        "FOOTER_TOOLBAR_MENU",
+        "FOOTER_TOOLBAR_IMAGE_ZOOM_OUT",
+        "FOOTER_TOOLBAR_IMAGE_ZOOM_IN",
+        "FOOTER_TOOLBAR_IMAGE_ZOOM_100",
+        "FOOTER_TOOLBAR_TRANSFORM_ROTATE_RIGHT",
+        "FOOTER_TOOLBAR_TRANSFORM_CROP",
+        "FOOTER_TOOLBAR_MENU_FILE_DELETE",
+        "FOOTER_TOOLBAR_MENU_FILE_INFO",
+    ];
+    let check = || {
+        for key in buttons {
+            app.wait(&format!("{key} to take the pointer"), |app| app.hit_button(key).filter(|&hit| hit == HTCLIENT));
+        }
+        for text in ["photo.png", "100%"] {
+            app.wait(&format!("{text:?} to drag"), |app| app.hit_text(text).filter(|&hit| hit == HTCAPTION));
+        }
+    };
+    check();
+    // The centered buttons move with the width.
+    app.narrow();
+    check();
+}
+
+#[test]
+fn file_info_button_opens_and_closes_the_panel() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 1200, 800, [0, 1, 2, 3]);
+    let app = App::start("info", Theme::Dark, Some(&file));
+    let before = app.wait_shown("the picture", |_| true);
+    app.click("FOOTER_TOOLBAR_MENU_FILE_INFO");
+    app.wait_string("FILE_INFORMATION_FOLDER_PATH");
+    // Beside the picture, not over it: a fitted picture shrinks.
+    app.wait_shown("a smaller picture", |shown| shown.width < before.width);
+    app.click("FOOTER_TOOLBAR_MENU_FILE_INFO");
+    app.wait_string_gone("FILE_INFORMATION_FOLDER_PATH");
+    app.wait_shown("the picture as before", |shown| *shown == before);
 }
 
 #[test]
@@ -118,11 +174,11 @@ fn screenshots(prefix: &str, theme: Theme) {
     app.press(&[], ESCAPE);
     app.wait_string_gone("FOOTER_TOOLBAR_MENU_FILE_OPEN");
 
-    app.click("FOOTER_TOOLBAR_TRANSFORM_MENU");
-    app.wait_string("FOOTER_TOOLBAR_TRANSFORM_CROP");
-    shot("4-transform-menu");
-    app.press(&[], ESCAPE);
-    app.wait_string_gone("FOOTER_TOOLBAR_TRANSFORM_CROP");
+    app.hover_picture();
+    app.wait("previous / next", |app| app.hit_button("FOOTER_TOOLBAR_IMAGE_NEXT"));
+    shot("4-previous-next");
+    app.leave_picture();
+    app.wait_button_gone("FOOTER_TOOLBAR_IMAGE_NEXT");
 
     app.press(&[CONTROL], "i");
     app.wait_string("FILE_INFORMATION_FOLDER_PATH");
@@ -152,6 +208,17 @@ fn screenshots(prefix: &str, theme: Theme) {
     app.press(&[], RIGHT);
     app.wait_string("SYSTEM_LOADING_ERROR");
     shot("9-error");
+    app.press(&[], RIGHT);
+    app.wait_shown("the picture again", |_| true);
+
+    app.press(&[], F11);
+    app.wait_button_gone("FOOTER_TOOLBAR_MENU");
+    shot("10-fullscreen");
+    app.press(&[], F11);
+    app.wait("the title bar", |app| app.hit_button("FOOTER_TOOLBAR_MENU"));
+
+    app.narrow();
+    shot("11-minimum-width");
 }
 
 #[test]

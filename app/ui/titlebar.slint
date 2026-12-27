@@ -1,5 +1,8 @@
-import "../assets/FluentSystemIcons-Regular.ttf";
 import { Theme } from "theme.slint";
+import { Tr } from "tr.slint";
+import { Commands, AppState } from "app-state.slint";
+import { AppBarButton, BarRect } from "widgets/app-bar-button.slint";
+import { MenuFlyout, MenuItem, MenuSeparator } from "widgets/menu-flyout.slint";
 
 // No TouchArea: the OS sends non-client messages over the button (HTMINBUTTON etc.), so hover and press state come from Rust.
 component CaptionButton inherits Rectangle {
@@ -31,37 +34,163 @@ export component CaptionButtons inherits HorizontalLayout {
     CaptionButton { glyph: "\u{F368}"; hover: root.caption-hover == 3; pressed: root.caption-pressed == 3; is-close: true; }
 }
 
+// The one bar: menu and file on the left, zoom and edit centered on the window, file info beside the caption buttons.
+// Everything in it that is not an AppBarButton drags the window (frame.rs). Children are placed by hand, so the bar sets no window minimum.
 export component TitleBar inherits Rectangle {
-    in property <string> title-text;
+    in property <string> file-name;
+    // "12 of 48", empty when there is nothing to count.
+    in property <string> position-text;
+    in property <length> menu-room;
+    // The buttons the native hit-test leaves to the app: a new one must be listed here.
+    out property <[BarRect]> button-rects: [
+        menu.rect,
+        zoom-out.rect,
+        zoom-in.rect,
+        adjust.rect,
+        rotate.rect,
+        crop.rect,
+        delete.rect,
+        info.rect,
+    ];
+    height: 48px;
     background: Theme.bar-background;
 
-    VerticalLayout {
-        HorizontalLayout {
-            VerticalLayout {
-                alignment: center;
-                padding-left: 16px;
-                padding-right: 16px;
-                Image {
-                    source: @image-url("../assets/PicPic.ico");
-                    width: 16px;
-                    height: 16px;
+    property <length> gap: 8px;
+    // The window draws the caption buttons over this.
+    property <length> captions-width: 3 * 46px;
+    // Centered on the window, moved left only when the right side would be covered. Whole pixels, or the icons blur.
+    property <length> center-x: Math.round(min((root.width - middle.width) / 2, right.x - root.gap - middle.width) / 1px) * 1px;
+
+    // The narrow window: the position hides first, then the app mark; the file name is elided all the time and keeps 120px.
+    property <length> name-x: 6px + 36px + 6px;
+    property <length> room: max(0px, root.center-x - root.gap - root.name-x);
+    property <length> mark-width: 18px + 8px;
+    property <length> name-min: min(name.preferred-width, 120px);
+    property <length> position-width: 12px + position.preferred-width;
+    property <bool> show-position: root.position-text != "" && root.room >= root.mark-width + root.name-min + root.position-width;
+    property <bool> show-mark: root.room >= root.mark-width + root.name-min;
+
+    menu := AppBarButton {
+        x: 6px;
+        y: 6px;
+        glyph: "\u{F560}";
+        label: Tr.t("FOOTER_TOOLBAR_MENU");
+        clicked => {
+            file-menu.show();
+        }
+        file-menu := MenuFlyout {
+            room: root.menu-room;
+            MenuItem { glyph: "\u{F499}"; text: Tr.t("FOOTER_TOOLBAR_MENU_FILE_OPEN"); shortcut-text: "Ctrl+O"; enabled: AppState.open; clicked => { Commands.open(); } }
+            MenuItem { glyph: "\u{F67F}"; text: Tr.t("FOOTER_TOOLBAR_MENU_FILE_SAVE"); shortcut-text: "Ctrl+S"; enabled: AppState.save-direct; clicked => { Commands.save(); } }
+            MenuItem { glyph: "\u{EA4B}"; text: Tr.t("FOOTER_TOOLBAR_MENU_FILE_SAVE_AS"); shortcut-text: "Ctrl+Shift+S"; enabled: AppState.image-commands; clicked => { Commands.save-as(); } }
+            MenuItem { glyph: "\u{F32B}"; text: Tr.t("MENU_COPY"); shortcut-text: "Ctrl+C"; enabled: AppState.image-commands; clicked => { Commands.copy(); } }
+            MenuItem { glyph: "\u{F2D5}"; text: Tr.t("MENU_PASTE"); shortcut-text: "Ctrl+V"; enabled: AppState.paste; clicked => { Commands.paste(); } }
+            MenuItem { glyph: "\u{F62A}"; text: Tr.t("FOOTER_TOOLBAR_MENU_FILE_PRINT"); shortcut-text: "Ctrl+P"; enabled: AppState.image-commands; clicked => { Commands.print(); } }
+            MenuSeparator { }
+            MenuItem { glyph: "\u{F187}"; text: Tr.t("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT"); shortcut-text: "Alt+Left"; enabled: AppState.transform; clicked => { Commands.rotate-left(); } }
+            // "Horizontal" names the mirror line, as in 1.x: top and bottom swap, and the glyph shows that.
+            MenuItem { glyph: "\u{E632}"; text: Tr.t("FOOTER_TOOLBAR_TRANSFORM_FLIP_HORZ"); shortcut-text: "Alt+H"; enabled: AppState.transform; clicked => { Commands.flip-horizontal(); } }
+            MenuItem { glyph: "\u{E62C}"; text: Tr.t("FOOTER_TOOLBAR_TRANSFORM_FLIP_VERT"); shortcut-text: "Alt+V"; enabled: AppState.transform; clicked => { Commands.flip-vertical(); } }
+            MenuSeparator { }
+            MenuItem { glyph: "\u{F582}"; text: Tr.t("FOOTER_TOOLBAR_EDIT_EXTERNAL"); shortcut-text: "Ctrl+E"; enabled: AppState.edit-external; clicked => { Commands.edit-external(); } }
+            MenuItem { glyph: "\u{E684}"; text: Tr.t("MENU_FULLSCREEN"); shortcut-text: "F11"; clicked => { Commands.toggle-fullscreen(); } }
+            MenuSeparator { }
+            MenuItem { glyph: "\u{F6A9}"; text: Tr.t("FOOTER_TOOLBAR_MENU_OPTIONS"); shortcut-text: "F10"; clicked => { Commands.settings(); } }
+            MenuItem { glyph: "\u{F220}"; text: Tr.t("FOOTER_TOOLBAR_MENU_ABOUT"); shortcut-text: "Ctrl+F1"; clicked => { Commands.about(); } }
+            MenuItem { glyph: "\u{EAFA}"; text: Tr.t("FOOTER_TOOLBAR_MENU_QUIT"); shortcut-text: "Ctrl+Q"; clicked => { Commands.quit(); } }
+        }
+    }
+
+    if root.show-mark: Image {
+        x: root.name-x;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        source: @image-url("../assets/PicPic.ico");
+    }
+    name := Text {
+        x: root.name-x + (root.show-mark ? root.mark-width : 0px);
+        y: 0px;
+        width: max(0px, min(self.preferred-width, root.room - (root.show-mark ? root.mark-width : 0px) - (root.show-position ? root.position-width : 0px)));
+        height: parent.height;
+        text: root.file-name;
+        color: Theme.text-primary;
+        vertical-alignment: center;
+        wrap: no-wrap;
+        overflow: elide;
+    }
+    position := Text {
+        x: name.x + name.width + 12px;
+        y: 0px;
+        height: parent.height;
+        text: root.position-text;
+        visible: root.show-position;
+        font-size: 12px;
+        color: Theme.text-dim;
+        vertical-alignment: center;
+    }
+
+    middle := HorizontalLayout {
+        x: root.center-x;
+        y: 6px;
+        width: self.preferred-width;
+        height: 36px;
+        spacing: 2px;
+        zoom-out := AppBarButton { glyph: "\u{F8C6}"; label: Tr.t("FOOTER_TOOLBAR_IMAGE_ZOOM_OUT"); shortcut: "-"; enabled: AppState.image-commands; clicked => { Commands.zoom-out(); } }
+        // Fixed width: nothing beside it moves as the zoom changes.
+        Text {
+            text: AppState.zoom-text;
+            color: Theme.text-primary;
+            width: 54px;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+        zoom-in := AppBarButton { glyph: "\u{F8C4}"; label: Tr.t("FOOTER_TOOLBAR_IMAGE_ZOOM_IN"); shortcut: "+"; enabled: AppState.image-commands; clicked => { Commands.zoom-in(); } }
+        adjust := AppBarButton {
+            glyph: AppState.show-adjust ? "\u{F58F}" : "\u{F70A}";
+            label: AppState.show-adjust ? Tr.t("FOOTER_TOOLBAR_IMAGE_ADJUST") : Tr.t("FOOTER_TOOLBAR_IMAGE_ZOOM_100");
+            shortcut: AppState.show-adjust ? "Ctrl+0" : "Ctrl+1";
+            enabled: AppState.image-commands;
+            clicked => {
+                if AppState.show-adjust {
+                    Commands.adjust();
+                } else {
+                    Commands.zoom-full();
                 }
             }
-            Text {
-                text: root.title-text;
-                font-size: 12px;
-                color: Theme.text-primary;
-                vertical-alignment: center;
-                wrap: no-wrap;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
-            // Same 144px column as the 1.x XAML; the window overlays the buttons.
-            Rectangle { width: 144px; }
         }
         Rectangle {
-            height: 1px;
-            background: Theme.bar-separator;
+            width: 13px;
+            Rectangle {
+                width: 1px;
+                height: 18px;
+                background: Theme.app-bar-border;
+            }
+        }
+        rotate := AppBarButton { glyph: "\u{F185}"; label: Tr.t("FOOTER_TOOLBAR_TRANSFORM_ROTATE_RIGHT"); shortcut: "Alt+Right"; enabled: AppState.transform; clicked => { Commands.rotate-right(); } }
+        crop := AppBarButton { glyph: "\u{E42B}"; label: Tr.t("FOOTER_TOOLBAR_TRANSFORM_CROP"); shortcut: "Alt+C"; enabled: AppState.transform; clicked => { Commands.crop(); } }
+        delete := AppBarButton { glyph: "\u{F34C}"; label: Tr.t("FOOTER_TOOLBAR_MENU_FILE_DELETE"); shortcut: "Delete"; enabled: AppState.image-commands; clicked => { Commands.delete(); } }
+    }
+
+    right := HorizontalLayout {
+        x: root.width - root.captions-width - root.gap - self.width;
+        y: 6px;
+        width: self.preferred-width;
+        height: 36px;
+        spacing: 2px;
+        info := AppBarButton {
+            glyph: "\u{F4A3}";
+            label: Tr.t("FOOTER_TOOLBAR_MENU_FILE_INFO");
+            shortcut: "Ctrl+I";
+            enabled: AppState.file-info || AppState.info-open;
+            active: AppState.info-open;
+            clicked => {
+                if AppState.info-open {
+                    AppState.info-open = false;
+                } else {
+                    Commands.file-info();
+                }
+            }
         }
     }
 }
