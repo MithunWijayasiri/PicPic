@@ -141,6 +141,7 @@ impl Controller {
         commands.on_paste(bind(c, Self::paste));
         commands.on_escape(bind(c, Self::escape));
         commands.on_toggle_fullscreen(bind(c, Self::toggle_fullscreen));
+        commands.on_toggle_always_on_top(bind(c, Self::toggle_always_on_top));
         commands.on_crop(bind(c, Self::start_crop));
         ui.on_dialog_closed(deferred(c, Self::dialog_closed));
         ui.on_window_activated(bind(c, Self::reload_if_changed));
@@ -456,6 +457,19 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else { return };
         self.show_fullscreen(on);
         ui.window().set_fullscreen(on);
+    }
+
+    /// `MainWindow.always-on-top` follows the state. The app's dialogs are drawn in the window and the native ones are owned by it, so
+    /// they stay above it; the print wizard is a window of its own and is told.
+    fn toggle_always_on_top(&self) {
+        if self.dialog_open() {
+            return;
+        }
+        let Some(ui) = self.ui.upgrade() else { return };
+        let app = ui.global::<AppState>();
+        let on = !app.get_always_on_top();
+        app.set_always_on_top(on);
+        photo_print::set_topmost(on);
     }
 
     /// The title bar and icon strip hide with `AppState.fullscreen`; the image is refitted to the new view.

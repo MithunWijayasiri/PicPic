@@ -276,4 +276,7 @@
   <data name="TITLEBAR_POSITION" xml:space="preserve">
     <value>{0} из {1}</value>
   </data>
+  <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
+    <value>Поверх других окон</value>
+  </data>
 </root>

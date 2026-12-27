@@ -26,6 +26,7 @@ export global Commands {
     callback paste();
     callback escape();
     callback toggle-fullscreen();
+    callback toggle-always-on-top();
 }
 
 // Command availability, set from Rust (ui_state::flags).
@@ -43,6 +44,8 @@ export global AppState {
     in property <bool> navigate;
     in property <bool> icon-strip;
     in property <bool> fullscreen;
+    // The window stays above the others; off at every start.
+    in property <bool> always-on-top;
     in property <string> zoom-text: "100%";
     // The adjust button replaces the 100% button.
     in property <bool> show-adjust;
