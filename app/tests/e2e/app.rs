@@ -5,7 +5,7 @@ use std::fs::File;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use image::{Rgba, RgbaImage};
@@ -282,15 +282,17 @@ impl App {
             let painted = image.pixels().any(|p| p != image.get_pixel(0, 0));
             (painted && last.1.elapsed() > Duration::from_millis(150)).then_some(image)
         });
-        settled.save(screenshots().join(format!("{state}.png"))).expect("save the screenshot");
+        let dir = SCREENSHOTS.as_ref().expect("create the screenshot folder");
+        settled.save(dir.join(format!("{state}.png"))).expect("save the screenshot");
     }
 }
 
 impl Drop for App {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            if let Some(image) = self.capture() {
-                let _ = image.save(screenshots().join(format!("FAILED-{}.png", self.name)));
+            // No panic here: a second one aborts the run before the cleanup below.
+            if let (Some(image), Ok(dir)) = (self.capture(), SCREENSHOTS.as_ref()) {
+                let _ = image.save(dir.join(format!("FAILED-{}.png", self.name)));
             }
             eprintln!("--- app stderr\n{}", std::fs::read_to_string(self.data.path().join("stderr.txt")).unwrap_or_default());
         }
@@ -304,15 +306,12 @@ impl Drop for App {
 }
 
 /// `target/tmp/screenshots`, emptied once per run.
-fn screenshots() -> PathBuf {
-    static EMPTY: Once = Once::new();
+static SCREENSHOTS: LazyLock<std::io::Result<PathBuf>> = LazyLock::new(|| {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("screenshots");
-    EMPTY.call_once(|| {
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("create the screenshot folder");
-    });
-    dir
-}
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+});
 
 /// Colors of the test pictures, not used by the interface.
 const COLORS: [Rgba<u8>; 4] = [Rgba([230, 30, 60, 255]), Rgba([20, 200, 90, 255]), Rgba([40, 70, 220, 255]), Rgba([240, 190, 20, 255])];
