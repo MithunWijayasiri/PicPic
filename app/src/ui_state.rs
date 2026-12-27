@@ -57,15 +57,17 @@ pub fn flags(i: &Inputs) -> Flags {
     }
 }
 
-/// Loading text while loading; otherwise the file name (or pasted-content text), with a bullet when modified; `None` when nothing is loaded.
+/// Loading text while loading; otherwise the file name (or pasted-content text), with a bullet when modified. A file that failed to load
+/// keeps its name; `None` when nothing is loaded.
 pub fn title_prefix(i: &Inputs, loading_text: &str, pasted_text: &str) -> Option<String> {
     if i.loading {
         return Some(loading_text.to_string());
     }
+    let file_name = i.file_name.as_deref().filter(|_| i.has_path);
     if !i.loaded {
-        return None;
+        return file_name.filter(|_| i.errored).map(str::to_string);
     }
-    let name = i.file_name.as_deref().filter(|_| i.has_path).unwrap_or(pasted_text);
+    let name = file_name.unwrap_or(pasted_text);
     Some(if i.modified { format!("\u{25CF} {name}") } else { name.to_string() })
 }
 
@@ -170,6 +172,15 @@ mod tests {
         let f = flags(&file());
         assert!(f.image_commands && f.navigate && f.file_info && !f.save_direct && !f.icon_strip);
         assert_eq!(title_prefix(&file(), "L", "P").as_deref(), Some("a.png"));
+    }
+
+    #[test]
+    fn failed_file_keeps_its_name() {
+        let i = Inputs { loaded: false, errored: true, ..file() };
+        assert_eq!(title_prefix(&i, "L", "P").as_deref(), Some("a.png"));
+        assert_eq!(title_prefix(&Inputs { loading: true, ..i.clone() }, "L", "P").as_deref(), Some("L"));
+        // Pasted content that failed has no name.
+        assert_eq!(title_prefix(&Inputs { has_path: false, file_name: None, ..i }, "L", "P"), None);
     }
 
     #[test]

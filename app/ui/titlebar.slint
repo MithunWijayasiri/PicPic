@@ -65,7 +65,9 @@ export component TitleBar inherits Rectangle {
     property <length> name-x: 6px + 36px + 6px;
     property <length> room: max(0px, root.center-x - root.gap - root.name-x);
     property <length> mark-width: 18px + 8px;
-    property <length> name-min: min(name.preferred-width, 120px);
+    // A pixel to spare: at exactly its preferred width, a name that fits was once seen elided on Windows.
+    property <length> name-width: Math.ceil(name.preferred-width / 1px) * 1px + 1px;
+    property <length> name-min: min(root.name-width, 120px);
     property <length> position-width: 12px + position.preferred-width;
     property <bool> show-position: root.position-text != "" && root.room >= root.mark-width + root.name-min + root.position-width;
     property <bool> show-mark: root.room >= root.mark-width + root.name-min;
@@ -111,7 +113,7 @@ export component TitleBar inherits Rectangle {
     name := Text {
         x: root.name-x + (root.show-mark ? root.mark-width : 0px);
         y: 0px;
-        width: max(0px, min(self.preferred-width, root.room - (root.show-mark ? root.mark-width : 0px) - (root.show-position ? root.position-width : 0px)));
+        width: max(0px, min(root.name-width, root.room - (root.show-mark ? root.mark-width : 0px) - (root.show-position ? root.position-width : 0px)));
         height: parent.height;
         text: root.file-name;
         color: Theme.text-primary;
