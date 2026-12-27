@@ -1108,7 +1108,7 @@ Copyright notice:
 
 Copyright (C) 2013 Intel Corporation. All rights reserved.
 
---- Expat 2.x (MIT) ------------------------------------------------------------
+--- Expat 2.10.0 (MIT) ---------------------------------------------------------
 
 https://github.com/libexpat/libexpat
 Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper
