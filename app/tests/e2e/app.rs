@@ -436,14 +436,6 @@ impl App {
         });
         let dir = SCREENSHOTS.as_ref().expect("create the screenshot folder");
         settled.save(dir.join(format!("{state}.png"))).expect("save the screenshot");
-        // TEMPORARY: past the test's capture of output, to look at them from the log.
-        if state.contains("menu") {
-            use base64::Engine as _;
-            use std::io::Write as _;
-            let mut png = std::io::Cursor::new(Vec::new());
-            settled.write_to(&mut png, image::ImageFormat::Png).expect("encode");
-            writeln!(std::io::stderr(), "SHOT {state} {}", base64::engine::general_purpose::STANDARD.encode(png.into_inner())).expect("print");
-        }
     }
 }
 
