@@ -1,4 +1,5 @@
 //! Runs the real exe in a private registry and temp folder, drives it through Slint's test server and captures its window.
+//! The test exe carries the app's manifest too, so window sizes are real pixels on a scaled display.
 
 use std::fs::File;
 use std::net::TcpListener;
@@ -14,7 +15,6 @@ use viewer_core::settings::{APP_KEY, Settings, Theme};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject};
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
-use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT};
 use windows::core::BOOL;
 use winreg::RegKey;
@@ -54,9 +54,6 @@ impl App {
     /// Starts the app, with `file` on its command line, and waits until its window is up. `name` is unique per test: it names the failure screenshot.
     pub fn start(name: &str, theme: Theme, file: Option<&Path>) -> Self {
         let one_app = ONE_APP.lock().unwrap_or_else(PoisonError::into_inner);
-        // Window sizes and captures in real pixels on a scaled display.
-        static DPI: Once = Once::new();
-        DPI.call_once(|| unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).expect("DPI awareness") });
 
         let data = tempfile::tempdir().expect("tempdir");
         let registry = format!(r"{REGISTRY_PARENT}\{}-{name}", std::process::id());
