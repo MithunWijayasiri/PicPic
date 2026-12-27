@@ -1,4 +1,4 @@
-import "../../assets/SegoeIcons.ttf";
+import "../../assets/FluentSystemIcons-Regular.ttf";
 
 // Font glyph (when `glyph` is set) or an SVG path scaled uniformly into a size x size box.
 // `viewbox-*` must match the coordinate range of `path-data`.
@@ -11,11 +11,17 @@ export component Icon inherits Rectangle {
     in property <color> tint;
     width: root.size;
     height: root.size;
+    // Fluent System Icons keep a margin around the art, so a glyph is drawn larger than the box it is centered on.
+    property <length> glyph-size: root.size >= 20px ? root.size * 1.2 : root.size * 1.25;
 
     if root.glyph != "": Text {
+        x: (root.size - self.width) / 2;
+        y: (root.size - self.height) / 2;
+        width: root.glyph-size;
+        height: root.glyph-size;
         text: root.glyph;
-        font-family: "Segoe Fluent Icons";
-        font-size: root.size;
+        font-family: "FluentSystemIcons-Regular";
+        font-size: root.glyph-size;
         color: root.tint;
         horizontal-alignment: center;
         vertical-alignment: center;

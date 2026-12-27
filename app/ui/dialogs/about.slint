@@ -38,6 +38,7 @@ export component AboutDialog inherits ContentDialog {
         { name: "image", description: "Image decoding, encoding and processing", license: "MIT / Apache-2.0", url: "https://github.com/image-rs/image" },
         { name: "jxl-oxide", description: "JPEG XL decoding", license: "MIT / Apache-2.0", url: "https://github.com/tirr-c/jxl-oxide" },
         { name: "resvg", description: "SVG rendering", license: "MIT / Apache-2.0", url: "https://github.com/linebender/resvg" },
+        { name: "Fluent UI System Icons", description: "Icons", license: "MIT", url: "https://github.com/microsoft/fluentui-system-icons" },
         { name: "NSIS", description: "Installer", license: "zlib/libpng", url: "https://nsis.sourceforge.io/" },
         { name: "libheif", description: "HEIC, HEIF and AVIF support", license: "LGPL-3.0", url: "https://github.com/strukturag/libheif" },
         { name: "libde265", description: "HEVC decoding, used for HEIC", license: "LGPL-3.0", url: "https://github.com/strukturag/libde265" },
@@ -115,7 +116,7 @@ export component AboutDialog inherits ContentDialog {
                 alignment: start;
                 padding-top: 5px;
                 IconButton {
-                    glyph: "\u{E711}";
+                    glyph: "\u{F369}";
                     clicked => {
                         root.close();
                     }
@@ -123,7 +124,7 @@ export component AboutDialog inherits ContentDialog {
             }
         }
         SettingsCard {
-            glyph: "\u{E895}";
+            glyph: "\u{F191}";
             label: AboutState.version;
             description: AboutState.last-check;
             HorizontalLayout {
@@ -189,7 +190,7 @@ export component AboutDialog inherits ContentDialog {
             padding-bottom: 16px;
             spacing: 8px;
             IconButton {
-                glyph: "\u{E72B}";
+                glyph: "\u{F15B}";
                 clicked => {
                     root.credits = false;
                 }
@@ -199,7 +200,7 @@ export component AboutDialog inherits ContentDialog {
                 horizontal-stretch: 1;
             }
             IconButton {
-                glyph: "\u{E711}";
+                glyph: "\u{F369}";
                 clicked => {
                     root.close();
                 }

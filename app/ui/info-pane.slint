@@ -73,7 +73,7 @@ export component InfoPane inherits Rectangle {
                 text: Tr.t("FOOTER_TOOLBAR_MENU_FILE_INFO");
             }
             IconButton {
-                glyph: "\u{E711}";
+                glyph: "\u{F369}";
                 clicked => {
                     root.close();
                 }
@@ -83,7 +83,7 @@ export component InfoPane inherits Rectangle {
         // No right padding: the text keeps its 248px MaxWidth as in XAML, where it may run into the pane padding.
         // File name.
         InfoRow {
-            glyph: "\u{E91B}";
+            glyph: "\u{F488}";
             if !root.can-edit: Text { text: root.info.name; max-width: 248px; overflow: elide; wrap: no-wrap; color: Theme.text-primary; }
             // A link to the external editor, only as wide as the name.
             if root.can-edit: HorizontalLayout {
@@ -100,12 +100,12 @@ export component InfoPane inherits Rectangle {
         }
         // Date.
         InfoRow {
-            glyph: "\u{E787}";
+            glyph: "\u{E24E}";
             Text { text: root.info.date; max-width: 248px; wrap: word-wrap; color: Theme.text-primary; }
         }
         // Dimensions, size, depth.
         InfoRow {
-            glyph: "\u{EB3C}";
+            glyph: "\u{F67C}";
             Text { text: Tr.t("FILE_INFORMATION_DIMENSIONS"); max-width: 248px; color: Theme.text-secondary; }
             HorizontalLayout {
                 spacing: 16px;
@@ -117,7 +117,7 @@ export component InfoPane inherits Rectangle {
         }
         // Shooting details, each line only when the EXIF has it.
         if root.info.shooting: InfoRow {
-            glyph: "\u{E722}";
+            glyph: "\u{F254}";
             Text { text: Tr.t("FILE_INFORMATION_SHOOTING"); max-width: 248px; color: Theme.text-secondary; }
             if root.info.camera != "": Text { text: root.info.camera; max-width: 248px; overflow: elide; font-size: 12px; color: Theme.text-primary; }
             if root.info.lens != "": Text { text: root.info.lens; max-width: 248px; overflow: elide; font-size: 12px; color: Theme.text-primary; }
@@ -138,7 +138,7 @@ export component InfoPane inherits Rectangle {
         }
         // Folder, a link to Explorer.
         InfoRow {
-            glyph: "\u{E838}";
+            glyph: "\u{F42E}";
             Text { text: Tr.t("FILE_INFORMATION_FOLDER_PATH"); max-width: 248px; color: Theme.text-secondary; }
             // Only as wide as the text, so the click area ends where the link does; a long path is elided, whole in the tooltip.
             HorizontalLayout {
