@@ -8,6 +8,21 @@ exclude = ["patches"]
 edition = "2024"
 version = "2.7.0"
 
+# Beyond the clippy defaults: each one flags a crash, memory or swallowed-error bug, not style.
+[workspace.lints.rust]
+ambiguous_negative_literals = "warn"
+
+[workspace.lints.clippy]
+cast_ptr_alignment = "warn"
+dbg_macro = "warn"
+debug_assert_with_mut_call = "warn"
+mem_forget = "warn"
+read_zero_byte_vec = "warn"
+same_functions_in_if_condition = "warn"
+string_slice = "warn"
+unchecked_time_subtraction = "warn"
+unused_result_ok = "warn"
+
 # Full debug info of the dependencies bloated target\ to ~100 GB
 [profile.dev]
 debug = "line-tables-only"

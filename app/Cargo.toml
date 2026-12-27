@@ -26,3 +26,6 @@ tempfile = "3.27.0"
 [build-dependencies]
 slint-build = "1.19.0"
 winresource = "0.1"
+
+[lints]
+workspace = true

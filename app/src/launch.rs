@@ -15,6 +15,7 @@ pub enum Launch {
 }
 
 /// `args` excludes the program name. Only the first argument counts.
+#[allow(clippy::string_slice)] // `get(..scheme_len)` proves the boundary, the constants are ASCII
 pub fn parse_launch(args: &[OsString]) -> Launch {
     let Some(arg) = args.first() else { return Launch::None };
     let text = arg.to_string_lossy();
