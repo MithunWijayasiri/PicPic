@@ -1,3 +1,5 @@
 target/
 .superpowers/
 publish/
+.claude/settings.local.json
+.claude/worktrees/

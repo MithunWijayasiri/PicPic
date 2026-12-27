@@ -1,0 +1,18 @@
+---
+paths:
+  - "app/ui/**/*.slint"
+  - "viewer-core/strings/**"
+---
+
+# UI
+
+- Colors, radii and shadows come from the `Theme` global (`app/ui/theme.slint`), with a dark and a light value each. No literal colors in components.
+- `Theme.material` / `Theme.acrylic` = Mica or acrylic shows behind the window: check a surface change with the backdrop on and off.
+- Reuse `app/ui/widgets/` before adding a component. `std-widgets` only for what is missing there; its look does not follow `Theme`.
+- Rust talks to the UI through globals (`Commands`, `AppState`, `SettingsState`, `AboutState`). New action → callback on `Commands`, enabled state decided in `app/src/ui_state.rs`.
+- Shortcuts live in the one `key-pressed` handler of `main.slint`. Show the shortcut in the tooltip or menu entry too.
+
+## Text
+
+- User-visible text → `Tr.t("KEY")`, key added to all 8 `viewer-core/strings/*/Resources.resw`: a test fails when key sets differ. Missing key shows as `[KEY]`.
+- Exception: third-party library names and descriptions in About stay in English.
