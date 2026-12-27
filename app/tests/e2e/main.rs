@@ -254,6 +254,17 @@ fn a_wallpaper_that_cannot_be_written_shows_an_error() {
     assert!(!remembers_a_wallpaper(&app));
 }
 
+/// TEMPORARY.
+#[test]
+fn zz_diagnose_menu() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let app = App::start("diag", Theme::Dark, Some(&file));
+    app.wait_shown("the picture", |_| true);
+    app.diagnose_menu();
+    panic!("diagnosis printed");
+}
+
 /// At the smallest window the menu is shorter than its entries: it scrolls to them.
 #[test]
 fn wallpaper_entries_are_reachable_in_the_smallest_window() {

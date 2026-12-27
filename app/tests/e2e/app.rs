@@ -8,6 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
 use image::{Rgba, RgbaImage};
 use serde_json::{Value, json};
 use viewer_core::culture::Strings;
@@ -185,32 +186,46 @@ impl App {
     #[track_caller]
     pub fn open_menu(&self, key: &str) {
         self.click("FOOTER_TOOLBAR_MENU");
-        std::thread::sleep(Duration::from_secs(3));
-        if self.find("Text", &self.string(key)).is_none() {
-            self.diagnose("after the click");
-        }
         self.wait_string(key);
     }
 
-    /// TEMPORARY: what the app shows, for a failure that only CI has.
-    fn diagnose(&self, when: &str) {
-        let window = self.try_call("get_window_properties", json!({ "windowHandle": self.window }));
-        eprintln!("DIAG {when}: window {window:?}");
-        let mut client = RECT::default();
-        if let Some(hwnd) = self.hwnd() {
-            let _ = unsafe { GetClientRect(hwnd, &mut client) };
-            eprintln!("DIAG client {}x{}, dpi {}", client.right, client.bottom, unsafe { GetDpiForWindow(hwnd) });
-        }
-        for role in ["Text", "Button"] {
-            let query = json!([{ "matchElementAccessibleRole": role }]);
-            let found = self.try_call("query_element_descendants", json!({ "elementHandle": self.root, "queryStack": query, "findAll": true }));
-            let Ok(found) = found else {
-                eprintln!("DIAG {role}: {found:?}");
-                continue;
-            };
-            for element in found["elementHandles"].as_array().into_iter().flatten() {
-                let p = self.try_call("get_element_properties", json!({ "elementHandle": element })).unwrap_or_default();
-                eprintln!("DIAG {role} {} at {} size {}", p["accessibleLabel"], p["absolutePosition"], p["size"]);
+    /// TEMPORARY: opens the menu at several window heights and prints what happens, for a failure that only CI has.
+    pub fn diagnose_menu(&self) {
+        for height in [None, Some(640.0), Some(560.0), Some(520.0), Some(480.0), Some(440.0), Some(400.0)] {
+            if let Some(height) = height {
+                if self.window_rect().is_none_or(|r| r.bottom - r.top <= height as i32) {
+                    continue;
+                }
+                self.resize(None, Some(height));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            for attempt in ["click", "click again", "default action"] {
+                let button = self.find("Button", &self.string("FOOTER_TOOLBAR_MENU")).expect("the menu button");
+                if attempt == "default action" {
+                    let result = self.try_call("invoke_accessibility_action", json!({ "elementHandle": button, "action": "Default_" }));
+                    eprintln!("DIAG invoke: {result:?}");
+                } else {
+                    self.click("FOOTER_TOOLBAR_MENU");
+                }
+                std::thread::sleep(Duration::from_secs(1));
+                let entry = self.find("Text", &self.string("FOOTER_TOOLBAR_MENU_FILE_OPEN"));
+                let properties = entry.as_ref().and_then(|e| self.try_call("get_element_properties", json!({ "elementHandle": e })).ok());
+                let mut client = RECT::default();
+                if let Some(hwnd) = self.hwnd() {
+                    let _ = unsafe { GetClientRect(hwnd, &mut client) };
+                }
+                eprintln!("DIAG client {}x{} {attempt}: menu open {} {:?}", client.right, client.bottom, entry.is_some(), properties.map(|p| p["absolutePosition"].clone()));
+                if let Some(image) = self.capture() {
+                    let small = image::imageops::resize(&image, image.width() / 2, image.height() / 2, image::imageops::FilterType::Triangle);
+                    let mut png = std::io::Cursor::new(Vec::new());
+                    small.write_to(&mut png, image::ImageFormat::Png).expect("encode");
+                    eprintln!("DIAGPNG {}-{} {}", client.bottom, attempt.replace(' ', "-"), base64::engine::general_purpose::STANDARD.encode(png.into_inner()));
+                }
+                if entry.is_some() {
+                    self.press(&[], ESCAPE);
+                    std::thread::sleep(Duration::from_millis(500));
+                    break;
+                }
             }
         }
     }
