@@ -8,6 +8,15 @@ publish = false
 name = "ImageViewer"
 path = "src/main.rs"
 
+[features]
+# Only for tests/e2e, never in a release: Slint's test server (started by SLINT_MCP_PORT) and a private registry.
+e2e = ["slint/mcp"]
+
+[[test]]
+name = "e2e"
+path = "tests/e2e/main.rs"
+required-features = ["e2e"]
+
 [dependencies]
 slint = { version = "~1.19.0", default-features = false, features = ["std", "unstable-fontique-012", "compat-1-2", "backend-winit", "renderer-skia-software", "raw-window-handle-06"] }
 raw-window-handle = "0.6.2"

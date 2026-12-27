@@ -1,0 +1,346 @@
+//! Runs the real exe in a private registry and temp folder, drives it through Slint's test server and captures its window.
+//! The test exe carries the app's manifest too, so window sizes are real pixels on a scaled display.
+
+use std::fs::File;
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use image::{Rgba, RgbaImage};
+use serde_json::{Value, json};
+use viewer_core::culture::Strings;
+use viewer_core::settings::{APP_KEY, Settings, Theme};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, MONITOR_DEFAULTTONULL, MonitorFromPoint, ReleaseDC, SelectObject,
+};
+use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT};
+use windows::core::BOOL;
+use winreg::RegKey;
+use winreg::enums::HKEY_CURRENT_USER;
+
+const TIMEOUT: Duration = Duration::from_secs(20);
+const POLL: Duration = Duration::from_millis(25);
+/// Parent of the private registry keys, one per running app.
+const REGISTRY_PARENT: &str = r"SOFTWARE\PicPic E2E Tests";
+const LANGUAGE: &str = "en-US";
+
+// Key codes of Slint (`slint::platform::Key`).
+pub const CONTROL: &str = "\u{11}";
+pub const ALT: &str = "\u{12}";
+pub const ESCAPE: &str = "\u{1b}";
+pub const RIGHT: &str = "\u{f703}";
+pub const F1: &str = "\u{f704}";
+pub const F10: &str = "\u{f70d}";
+
+/// One app at a time: another window taking the focus would close menus and drop held modifier keys.
+static ONE_APP: Mutex<()> = Mutex::new(());
+
+pub struct App {
+    name: String,
+    child: Child,
+    agent: ureq::Agent,
+    url: String,
+    window: Value,
+    root: Value,
+    strings: Strings,
+    registry: String,
+    data: tempfile::TempDir,
+    _one_app: MutexGuard<'static, ()>,
+}
+
+impl App {
+    /// Starts the app, with `file` on its command line, and waits until its window is up. `name` is unique per test: it names the failure screenshot.
+    pub fn start(name: &str, theme: Theme, file: Option<&Path>) -> Self {
+        let one_app = ONE_APP.lock().unwrap_or_else(PoisonError::into_inner);
+
+        let data = tempfile::tempdir().expect("tempdir");
+        let registry = format!(r"{REGISTRY_PARENT}\{}-{name}", std::process::id());
+        let settings = Settings::at(&format!(r"{registry}\{APP_KEY}"));
+        settings.set_theme(theme).expect("set the theme");
+        settings.set_language(LANGUAGE).expect("set the language");
+
+        let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).expect("a free port").port();
+        let child = Command::new(env!("CARGO_BIN_EXE_ImageViewer"))
+            .args(file)
+            .env("SLINT_MCP_PORT", port.to_string())
+            .env_remove("SLINT_BACKEND")
+            .env("IMAGEVIEWER_E2E_HKCU", &registry)
+            // The downloaded updates live there.
+            .env("LOCALAPPDATA", data.path())
+            .stdin(Stdio::null())
+            .stderr(File::create(data.path().join("stderr.txt")).expect("create the log"))
+            .spawn()
+            .expect("start the app");
+        let mut app = Self {
+            name: name.to_string(),
+            child,
+            // Not through a proxy of the environment.
+            agent: ureq::Agent::config_builder().proxy(None).timeout_global(Some(TIMEOUT)).build().into(),
+            url: format!("http://127.0.0.1:{port}/mcp"),
+            window: Value::Null,
+            root: Value::Null,
+            strings: Strings::load(LANGUAGE),
+            registry,
+            data,
+            _one_app: one_app,
+        };
+        app.window = app.wait("the window", |app| app.try_call("list_windows", json!({})).ok()?["windowHandles"].get(0).cloned());
+        app.root = app.call("get_window_properties", json!({ "windowHandle": app.window }))["rootElementHandle"].clone();
+        app
+    }
+
+    /// Polls `condition` until it gives a value. The only way the tests wait.
+    #[track_caller]
+    pub fn wait<T>(&self, what: &str, mut condition: impl FnMut(&Self) -> Option<T>) -> T {
+        let start = Instant::now();
+        loop {
+            if let Some(value) = condition(self) {
+                return value;
+            }
+            assert!(start.elapsed() < TIMEOUT, "timed out waiting for {what}; window title: {:?}", self.title());
+            std::thread::sleep(POLL);
+        }
+    }
+
+    /// Calls a tool of Slint's test server.
+    fn try_call(&self, tool: &str, arguments: Value) -> Result<Value, String> {
+        let request = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": tool, "arguments": arguments } });
+        let response = self.agent.post(&self.url).header("Content-Type", "application/json").send(request.to_string());
+        let text = response.and_then(|r| r.into_body().read_to_string()).map_err(|e| e.to_string())?;
+        let response: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        let result = &response["result"];
+        match result["content"][0]["text"].as_str() {
+            Some(json) if result["isError"] != true => serde_json::from_str(json).map_err(|e| e.to_string()),
+            _ => Err(text),
+        }
+    }
+
+    #[track_caller]
+    fn call(&self, tool: &str, arguments: Value) -> Value {
+        self.try_call(tool, arguments).unwrap_or_else(|e| panic!("{tool}: {e}"))
+    }
+
+    /// The text the app shows for a key of `viewer-core/strings`.
+    fn string(&self, key: &str) -> String {
+        self.strings.get(key)
+    }
+
+    /// The first visible element with this accessible role and label, open menus included.
+    fn find(&self, role: &str, label: &str) -> Option<Value> {
+        let query = json!([{ "matchElementAccessibleRole": role }, { "matchElementAccessibleLabel": label }]);
+        self.call("query_element_descendants", json!({ "elementHandle": self.root, "queryStack": query }))["elementHandles"].get(0).cloned()
+    }
+
+    /// Clicks the button named by a string key, then takes the pointer off it: no hover color or tooltip is left behind.
+    #[track_caller]
+    pub fn click(&self, key: &str) {
+        let label = self.string(key);
+        let button = self.wait(&format!("the button {label:?}"), |app| app.find("Button", &label));
+        self.call("click_element", json!({ "elementHandle": button }));
+        self.call("move_pointer", json!({ "windowHandle": self.window, "position": { "x": 1.0, "y": 60.0 } }));
+    }
+
+    /// Presses `key` with `modifiers` held.
+    #[track_caller]
+    pub fn press(&self, modifiers: &[&str], key: &str) {
+        let send = |text: &str, event: &str| self.call("dispatch_key_event", json!({ "windowHandle": self.window, "text": text, "eventType": event }));
+        for modifier in modifiers {
+            send(modifier, "Press");
+        }
+        send(key, "PressAndRelease");
+        for modifier in modifiers.iter().rev() {
+            send(modifier, "Release");
+        }
+    }
+
+    #[track_caller]
+    pub fn wait_text(&self, text: &str) {
+        self.wait(&format!("the text {text:?}"), |app| app.find("Text", text));
+    }
+
+    /// Waits for the text of a string key.
+    #[track_caller]
+    pub fn wait_string(&self, key: &str) {
+        self.wait_text(&self.string(key));
+    }
+
+    #[track_caller]
+    pub fn wait_string_gone(&self, key: &str) {
+        let text = self.string(key);
+        self.wait(&format!("the text {text:?} to go away"), |app| app.find("Text", &text).is_none().then_some(()));
+    }
+
+    #[track_caller]
+    pub fn wait_title(&self, what: &str, condition: impl Fn(&str) -> bool) -> String {
+        self.wait(what, |app| Some(app.title()).filter(|title| condition(title)))
+    }
+
+    #[track_caller]
+    pub fn wait_shown(&self, what: &str, condition: impl Fn(&Shown) -> bool) -> Shown {
+        self.wait(what, |app| Shown::find(&app.capture()?).filter(&condition))
+    }
+
+    /// Title of the native window: empty while there is none.
+    pub fn title(&self) -> String {
+        let mut text = [0; 512];
+        let length = self.hwnd().map_or(0, |hwnd| unsafe { GetWindowTextW(hwnd, &mut text) });
+        String::from_utf16_lossy(&text[..length as usize])
+    }
+
+    fn hwnd(&self) -> Option<HWND> {
+        struct Search {
+            pid: u32,
+            found: Option<HWND>,
+        }
+        unsafe extern "system" fn visit(hwnd: HWND, search: LPARAM) -> BOOL {
+            unsafe {
+                let search = &mut *(search.0 as *mut Search);
+                let mut pid = 0;
+                GetWindowThreadProcessId(hwnd, Some(&mut pid));
+                if pid == search.pid && IsWindowVisible(hwnd).as_bool() {
+                    search.found = Some(hwnd);
+                }
+                search.found.is_none().into()
+            }
+        }
+        let mut search = Search { pid: self.child.id(), found: None };
+        // An error only says that `visit` stopped early.
+        let _ = unsafe { EnumWindows(Some(visit), LPARAM(std::ptr::from_mut(&mut search) as isize)) };
+        search.found
+    }
+
+    /// Whether the whole client area is on a screen: `capture` has no pixels for the rest.
+    fn on_screen(&self) -> bool {
+        let Some(hwnd) = self.hwnd() else { return false };
+        let mut rect = RECT::default();
+        if unsafe { GetClientRect(hwnd, &mut rect) }.is_err() {
+            return false;
+        }
+        let (right, bottom) = (rect.right - 1, rect.bottom - 1);
+        [(0, 0), (right, 0), (0, bottom), (right, bottom)].into_iter().all(|(x, y)| {
+            let mut corner = POINT { x, y };
+            unsafe { ClientToScreen(hwnd, &mut corner).as_bool() && !MonitorFromPoint(corner, MONITOR_DEFAULTTONULL).is_invalid() }
+        })
+    }
+
+    /// The window's client area, title bar included, as Windows composes it: the pixels on screen, not a second rendering by Slint.
+    pub fn capture(&self) -> Option<RgbaImage> {
+        let hwnd = self.hwnd()?;
+        let mut rect = RECT::default();
+        unsafe { GetClientRect(hwnd, &mut rect).ok()? };
+        let (width, height) = (rect.right, rect.bottom);
+        let mut pixels = vec![0u8; usize::try_from(width * height * 4).ok()?];
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                // Top row first.
+                biHeight: -height,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let captured = unsafe {
+            let screen = GetDC(None);
+            let dc = CreateCompatibleDC(Some(screen));
+            let bitmap = CreateCompatibleBitmap(screen, width, height);
+            let previous = SelectObject(dc, bitmap.into());
+            let printed = PrintWindow(hwnd, dc, PRINT_WINDOW_FLAGS(PW_CLIENTONLY.0 | PW_RENDERFULLCONTENT)).as_bool();
+            SelectObject(dc, previous);
+            let rows = GetDIBits(dc, bitmap, 0, height as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(dc);
+            ReleaseDC(None, screen);
+            printed && rows == height
+        };
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            let [b, g, r, _] = *pixel;
+            *pixel = [r, g, b, 255];
+        }
+        RgbaImage::from_raw(width as u32, height as u32, pixels).filter(|_| captured)
+    }
+
+    /// Saves the window as `<state>.png` once it is painted and stopped changing (animations over).
+    #[track_caller]
+    pub fn screenshot(&self, state: &str) {
+        assert!(self.on_screen(), "the window does not fit on the screen: the screenshot would be cut off");
+        let mut last = (RgbaImage::default(), Instant::now());
+        let settled = self.wait("the window to stop changing", |app| {
+            let image = app.capture()?;
+            if image != last.0 {
+                last = (image, Instant::now());
+                return None;
+            }
+            // One color: nothing painted yet.
+            let painted = image.pixels().any(|p| p != image.get_pixel(0, 0));
+            (painted && last.1.elapsed() > Duration::from_millis(150)).then_some(image)
+        });
+        let dir = SCREENSHOTS.as_ref().expect("create the screenshot folder");
+        settled.save(dir.join(format!("{state}.png"))).expect("save the screenshot");
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            // No panic here: a second one aborts the run before the cleanup below.
+            if let (Some(image), Ok(dir)) = (self.capture(), SCREENSHOTS.as_ref()) {
+                let _ = image.save(dir.join(format!("FAILED-{}.png", self.name)));
+            }
+            eprintln!("--- app stderr\n{}", std::fs::read_to_string(self.data.path().join("stderr.txt")).unwrap_or_default());
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let _ = hkcu.delete_subkey_all(&self.registry);
+        // Fails, as it should, while another test run has a key in it.
+        let _ = hkcu.delete_subkey(REGISTRY_PARENT);
+    }
+}
+
+/// `target/tmp/screenshots`, emptied once per run.
+static SCREENSHOTS: LazyLock<std::io::Result<PathBuf>> = LazyLock::new(|| {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("screenshots");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
+});
+
+/// Colors of the test pictures, not used by the interface.
+const COLORS: [Rgba<u8>; 4] = [Rgba([230, 30, 60, 255]), Rgba([20, 200, 90, 255]), Rgba([40, 70, 220, 255]), Rgba([240, 190, 20, 255])];
+
+/// A picture of four colored quarters, given as indexes into `COLORS`: top left, top right, bottom left, bottom right.
+pub fn picture(width: u32, height: u32, quarters: [usize; 4]) -> RgbaImage {
+    RgbaImage::from_fn(width, height, |x, y| COLORS[quarters[usize::from(y >= height / 2) * 2 + usize::from(x >= width / 2)]])
+}
+
+/// A test picture found in an image, by its colors only: works wherever the interface puts it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub width: u32,
+    pub height: u32,
+    pub quarters: [usize; 4],
+}
+
+impl Shown {
+    pub fn find(image: &RgbaImage) -> Option<Self> {
+        let (mut left, mut top, mut right, mut bottom) = (u32::MAX, u32::MAX, 0, 0);
+        for (x, y, _) in image.enumerate_pixels().filter(|(_, _, p)| COLORS.contains(p)) {
+            (left, top, right, bottom) = (left.min(x), top.min(y), right.max(x), bottom.max(y));
+        }
+        let (width, height) = ((right + 1).checked_sub(left)?, (bottom + 1).checked_sub(top)?);
+        let color = |x, y| COLORS.iter().position(|c| c == image.get_pixel(left + width * x / 4, top + height * y / 4));
+        Some(Self {
+            width,
+            height,
+            quarters: [color(1, 1)?, color(3, 1)?, color(1, 3)?, color(3, 3)?],
+        })
+    }
+}

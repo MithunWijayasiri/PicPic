@@ -1,5 +1,7 @@
 [graph]
 targets = ["x86_64-pc-windows-msvc"]
+# Test-only dependencies too.
+all-features = true
 
 [advisories]
 ignore = [
