@@ -6,8 +6,7 @@ use minisign_verify::{PublicKey, Signature};
 use serde_json::Value;
 
 pub const FEED_URL: &str = "https://github.com/MithunWijayasiri/PicPic/releases/latest/download/latest.json";
-// Upstream's key, so no PicPic setup verifies with it yet. Replace it with PicPic's own before the first release.
-pub const PUBLIC_KEY: &str = "RWS7RFNDIewf06zOgL84muzNPa43DPBEjEzJXuT8BcE1V3n73poduxa5";
+pub const PUBLIC_KEY: &str = "U0xEFLuDi+6kn2stfrIMJBYD/wgemgZEZ/jHjH1uY0ZLkzYcKjM1x6pW";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Latest {
@@ -126,6 +125,11 @@ pub(crate) mod tests {
         assert!(verify(TEST_PAYLOAD, "not base64!", TEST_PUBLIC_KEY, TEST_SETUP).is_err());
         assert!(verify(TEST_PAYLOAD, &signature, OTHER_PUBLIC_KEY, TEST_SETUP).is_err());
         assert!(verify(TEST_PAYLOAD, &signature, PUBLIC_KEY, TEST_SETUP).is_err());
+    }
+
+    #[test]
+    fn public_key_parses() {
+        assert!(PublicKey::from_base64(PUBLIC_KEY).is_ok());
     }
 
     #[test]
