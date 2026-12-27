@@ -64,11 +64,11 @@ impl App {
         settings.set_language(LANGUAGE).expect("set the language");
 
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).expect("a free port").port();
-        let child = Command::new(env!("CARGO_BIN_EXE_ImageViewer"))
+        let child = Command::new(env!("CARGO_BIN_EXE_PicPic"))
             .args(file)
             .env("SLINT_MCP_PORT", port.to_string())
             .env_remove("SLINT_BACKEND")
-            .env("IMAGEVIEWER_E2E_HKCU", &registry)
+            .env("PICPIC_E2E_HKCU", &registry)
             // The downloaded updates live there.
             .env("LOCALAPPDATA", data.path())
             .stdin(Stdio::null())

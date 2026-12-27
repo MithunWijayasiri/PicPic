@@ -1,4 +1,4 @@
-//! Windows file-association layout and registry service, byte-compatible with the C# app (same keys, values and stamp).
+//! Windows file-association layout and registry service, the layout of the C# app (same values and stamp) under PicPic names.
 //!
 //! The app only ever proposes itself through OpenWithProgids. It never writes the (Default) value of an extension key,
 //! so it never steals another application's default handler.
@@ -72,7 +72,7 @@ impl FileAssociationPlan {
 
         // The Applications block is what puts the app in "Open with > Choose another app".
         let app = self.application_key_path();
-        entries.push(entry(&app, Some("FriendlyAppName"), "Image Viewer"));
+        entries.push(entry(&app, Some("FriendlyAppName"), "PicPic"));
         entries.push(entry(&format!(r"{app}\DefaultIcon"), None, &self.icon_value()));
         entries.push(entry(&format!(r"{app}\shell\open\command"), None, &self.expected_command()));
         for ext in &self.extensions {
@@ -95,7 +95,7 @@ fn application_key_path_for(exe_file_name: &str) -> String {
 }
 
 pub fn prog_id_for(ext: &str) -> String {
-    format!("ImageViewer{}", ext.to_ascii_lowercase())
+    format!("PicPic{}", ext.to_ascii_lowercase())
 }
 
 pub fn extension_key_path(ext: &str) -> String {

@@ -1,4 +1,4 @@
-import "../assets/SegoeIcons.ttf";
+import "../assets/FluentSystemIcons-Regular.ttf";
 import { Theme } from "theme.slint";
 
 // No TouchArea: the OS sends non-client messages over the button (HTMINBUTTON etc.), so hover and press state come from Rust.
@@ -12,8 +12,8 @@ component CaptionButton inherits Rectangle {
     background: root.is-close ? (root.pressed ? #c42b1ce6 : root.hover ? #c42b1c : transparent) : (root.pressed ? Theme.title-button-pressed : root.hover ? Theme.title-button-hover : transparent);
     Text {
         text: root.glyph;
-        font-family: "Segoe Fluent Icons";
-        font-size: 10px;
+        font-family: "FluentSystemIcons-Regular";
+        font-size: 16px;
         color: root.is-close && (root.hover || root.pressed) ? #ffffff : Theme.text-primary;
     }
 }
@@ -26,9 +26,9 @@ export component CaptionButtons inherits HorizontalLayout {
     in property <int> caption-pressed;
     width: 3 * 46px;
     height: 48px;
-    CaptionButton { glyph: "\u{E921}"; hover: root.caption-hover == 1; pressed: root.caption-pressed == 1; }
-    CaptionButton { glyph: root.maximized ? "\u{E923}" : "\u{E922}"; hover: root.caption-hover == 2; pressed: root.caption-pressed == 2; }
-    CaptionButton { glyph: "\u{E8BB}"; hover: root.caption-hover == 3; pressed: root.caption-pressed == 3; is-close: true; }
+    CaptionButton { glyph: "\u{EBCF}"; hover: root.caption-hover == 1; pressed: root.caption-pressed == 1; }
+    CaptionButton { glyph: root.maximized ? "\u{EB95}" : "\u{F533}"; hover: root.caption-hover == 2; pressed: root.caption-pressed == 2; }
+    CaptionButton { glyph: "\u{F368}"; hover: root.caption-hover == 3; pressed: root.caption-pressed == 3; is-close: true; }
 }
 
 export component TitleBar inherits Rectangle {
@@ -42,7 +42,7 @@ export component TitleBar inherits Rectangle {
                 padding-left: 16px;
                 padding-right: 16px;
                 Image {
-                    source: @image-url("../assets/ImageViewer.ico");
+                    source: @image-url("../assets/PicPic.ico");
                     width: 16px;
                     height: 16px;
                 }

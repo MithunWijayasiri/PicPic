@@ -14,7 +14,7 @@ impl Sandbox {
         // pid + clock + counter: parallel tests in one process can read the same clock tick.
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = format!(r"SOFTWARE\Dragon Industries\Image Viewer Tests\{}-{}-{}", std::process::id(), nanos, NEXT.fetch_add(1, Ordering::Relaxed));
+        let path = format!(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests\{}-{}-{}", std::process::id(), nanos, NEXT.fetch_add(1, Ordering::Relaxed));
         assert_ne!(path, APP_KEY);
         Self { path }
     }
@@ -48,7 +48,7 @@ impl Drop for Sandbox {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let _ = hkcu.delete_subkey_all(&self.path);
         // Remove the shared parent only when empty (non-recursive, fails if a parallel test still has a child).
-        let _ = hkcu.delete_subkey(r"SOFTWARE\Dragon Industries\Image Viewer Tests");
+        let _ = hkcu.delete_subkey(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests");
     }
 }
 
@@ -125,7 +125,7 @@ fn settings_clone_targets_the_same_key() {
     let copy = s.clone();
     s.set_language("de").unwrap();
     assert_eq!(copy.language(), "de");
-    assert!(format!("{copy:?}").contains("Image Viewer Tests"));
+    assert!(format!("{copy:?}").contains("PicPic Tests"));
 }
 
 #[test]

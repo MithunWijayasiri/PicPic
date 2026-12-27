@@ -192,6 +192,12 @@
   <data name="TRANSFORM_CROP_VALIDATE" xml:space="preserve">
     <value>Übernehmen</value>
   </data>
+  <data name="ABOUT_AUTHOR" xml:space="preserve">
+    <value>Von Mithun Wijayasiri</value>
+  </data>
+  <data name="ABOUT_BASED_ON" xml:space="preserve">
+    <value>Basiert auf Image Viewer von DragonOfMercy</value>
+  </data>
   <data name="ABOUT_LINK_GITHUB_REPOSITORY" xml:space="preserve">
     <value>GitHub-Repository</value>
   </data>
@@ -229,7 +235,7 @@
     <value>Suche nach Updates...</value>
   </data>
   <data name="ABOUT_UPDATE_INFO_UPDATE_LATEST" xml:space="preserve">
-    <value>Image Viewer ist aktuell.</value>
+    <value>PicPic ist aktuell.</value>
   </data>
   <data name="ABOUT_UPDATE_INFO_UPDATE_AVAILABLE" xml:space="preserve">
     <value>Ein Update ist verfügbar.</value>

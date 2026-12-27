@@ -31,14 +31,14 @@ pub fn prints_as_is(path: &Path) -> bool {
 }
 
 fn temp_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("ImageViewer-print-{}", std::process::id()))
+    std::env::temp_dir().join(format!("PicPic-print-{}", std::process::id()))
 }
 
 /// Writes `pixels` as a PNG for the wizard. The file must outlive the wizard, so it is only removed by `cleanup` at exit.
 pub fn write_temp(pixels: &RgbaImage, name: &str) -> std::result::Result<PathBuf, String> {
     let dir = temp_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // shortcut: a crash leaves the folder behind, sweep old ImageViewer-print-* folders at startup if that ever matters.
+    // shortcut: a crash leaves the folder behind, sweep old PicPic-print-* folders at startup if that ever matters.
     let stem = Path::new(name).file_stem().map_or("image".into(), |s| s.to_string_lossy().into_owned());
     let file = (0..).map(|i| dir.join(if i == 0 { format!("{stem}.png") } else { format!("{stem} ({i}).png") })).find(|p| !p.exists()).expect("unbounded range");
     // Fast compression: the copy only feeds the wizard and is deleted at exit, and it is written on the UI thread.

@@ -1,11 +1,11 @@
 [package]
-name = "imageviewer"
+name = "picpic"
 edition.workspace = true
 version.workspace = true
 publish = false
 
 [[bin]]
-name = "ImageViewer"
+name = "PicPic"
 path = "src/main.rs"
 
 [features]

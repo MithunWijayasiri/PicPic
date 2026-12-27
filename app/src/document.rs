@@ -592,7 +592,7 @@ mod tests {
     #[test]
     fn quality_only_for_jpeg_and_webp() {
         // A key that does not exist: the getters return their defaults, nothing is written.
-        let settings = Settings::at(r"SOFTWARE\Dragon Industries\Image Viewer Tests\app-quality-missing");
+        let settings = Settings::at(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests\app-quality-missing");
         assert_eq!(quality_for(".jpg", &settings), Some(settings.jpeg_quality()));
         assert_eq!(quality_for(".webp", &settings), Some(settings.webp_quality()));
         for ext in [".png", ".bmp", ".gif", ".tiff", ".tga", ".jxl"] {

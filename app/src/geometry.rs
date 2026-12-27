@@ -203,7 +203,7 @@ mod tests {
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyW, RegDeleteTreeW};
     use windows::core::HSTRING;
 
-    const TESTS_PARENT: &str = r"SOFTWARE\Dragon Industries\Image Viewer Tests";
+    const TESTS_PARENT: &str = r"SOFTWARE\Mithun Wijayasiri\PicPic Tests";
 
     /// Unique key under the shared tests parent (same pattern as viewer-core/tests/settings.rs), deleted on drop.
     struct Sandbox {

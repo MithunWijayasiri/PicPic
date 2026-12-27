@@ -1,8 +1,8 @@
-//! Registry settings, byte-compatible with the C# app (same key, value names, types and defaults).
+//! Registry settings, with the value names, types and defaults of the C# app.
 use winreg::enums::*;
 use winreg::{RegKey, RegValue};
 
-pub const APP_KEY: &str = r"SOFTWARE\Dragon Industries\Image Viewer";
+pub const APP_KEY: &str = r"SOFTWARE\Mithun Wijayasiri\PicPic";
 pub const UPDATE_DATE_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 pub const JPEG_QUALITY_DEFAULT: u8 = 100;
 pub const WEBP_QUALITY_DEFAULT: u8 = 80;
