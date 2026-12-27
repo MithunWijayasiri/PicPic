@@ -17,6 +17,20 @@ Loaded at runtime by `viewer-core`: `src\picture\heif.rs` for HEIC / HEIF / AVIF
 
 `libheif.dll` is built from [strukturag/libheif](https://github.com/strukturag/libheif) with the `release-noplugins` preset: HEVC (libde265) and AV1 (dav1d / libaom) codecs are compiled in, no plugin files needed. It decodes HEVC and AV1 and encodes AV1 only.
 
+## Compiled into the DLLs
+
+| In | Library | Version | How it is known |
+|----|---------|---------|-----------------|
+| `libheif.dll` | libde265 | 1.0.16 | The string its version function returns |
+| `libheif.dll` | dav1d | 1.5.3 (inferred) | No version string. Its assembly matches 1.5.2 and 1.5.3, its `w_mask` C code only 1.5.3 |
+| `libheif.dll` | aom | 3.13.1 | Its version string |
+| `jxl.dll` | highway | 1.2.0 | `deps.sh` of libjxl 0.13.0 |
+| `jxl_cms.dll` | skcms | commit `96d9171` | same |
+
+libsharpyuv, x265, libjpeg and zlib are not in `libheif.dll`. The NuGet package's build repository is not public, so its exact build options and patches are unknown.
+
+Changing a DLL → update `THIRD-PARTY-NOTICES.txt` (sections 1 to 4: versions, license texts, source archives and their hashes) and the About dialog's list.
+
 The FFI in `heif.rs` follows the libheif 1.20.2 C headers. Upgrading this DLL means re-checking those prototypes and enum values.
 
 `jxl.rs` loads `jxl.dll` and `jxl_threads.dll`; `jxl.dll` itself loads `jxl_cms.dll` and the brotli DLLs from the exe folder; JPEG XL decoding stays in pure Rust (jxl-oxide). The FFI in `jxl.rs` follows the libjxl 0.13.0 headers, including the `JxlBasicInfo`, `JxlColorEncoding` and `JxlPixelFormat` layouts: re-check them on an upgrade.
