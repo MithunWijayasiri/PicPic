@@ -102,13 +102,40 @@ jobs:
             Check ($p.ExitCode -eq 0) "$exe exit code $($p.ExitCode)"
           }
 
-          # The title shows the file name only once the app is up: a "missing DLL" box would also keep the process alive.
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Window {
+            [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+          }
+          '@
+
+          # The picture is plain magenta and sits in the middle of the window.
+          function Test-Shown($window) {
+            $rect = [Window+Rect]::new()
+            if ($window -eq 0 -or -not [Window]::GetWindowRect($window, [ref]$rect)) { return $false }
+            $bitmap = [System.Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $dc = $graphics.GetHdc()
+            $null = [Window]::PrintWindow($window, $dc, 2) # PW_RENDERFULLCONTENT
+            $graphics.ReleaseHdc($dc)
+            $colour = $bitmap.GetPixel($bitmap.Width / 2, $bitmap.Height / 2)
+            $graphics.Dispose()
+            $bitmap.Dispose()
+            $colour.R -gt 240 -and $colour.G -lt 15 -and $colour.B -gt 240
+          }
+
+          # Only the picture's own colour proves it was opened: the title keeps the name of a file that failed to
+          # load, and a "missing DLL" box also keeps the process alive.
           function Start-App($exe) {
             $p = Start-Process $exe -ArgumentList "`"$picture`"" -WorkingDirectory $env:RUNNER_TEMP -PassThru
             Wait-Until "$exe shows the picture" {
               $p.Refresh()
               if ($p.HasExited) { throw "$exe exited with $($p.ExitCode)" }
-              $p.MainWindowTitle -like 'smoke.png*PicPic'
+              Test-Shown $p.MainWindowHandle
             } | Out-Host
             $p
           }
@@ -129,7 +156,12 @@ jobs:
           }
 
           $picture = "$env:RUNNER_TEMP\smoke.png"
-          Copy-Item .github\icon.png $picture
+          $bitmap = [System.Drawing.Bitmap]::new(400, 300)
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.Clear([System.Drawing.Color]::Magenta)
+          $graphics.Dispose()
+          $bitmap.Save($picture, [System.Drawing.Imaging.ImageFormat]::Png)
+          $bitmap.Dispose()
           $files = (Get-ChildItem $env:APP_DIR).Name
 
           $install = "$env:LOCALAPPDATA\Programs\PicPic"
