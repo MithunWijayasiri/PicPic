@@ -1,6 +1,5 @@
 [toolchain]
-# 1.100 changed cargo's build folder layout: viewer-core/build.rs then copies the native DLLs to the wrong folder.
-channel = "1.99.0"
+channel = "1.101.0"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
 targets = ["x86_64-pc-windows-msvc"]
