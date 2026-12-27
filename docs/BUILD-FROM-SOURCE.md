@@ -34,4 +34,10 @@ CI also runs [typos](https://github.com/crate-ci/typos), [cargo-deny](https://gi
 
 ## Installer
 
-The setup script is `installer\PicPic.nsi`, built with [NSIS](https://nsis.sourceforge.io/).
+The setup script is `installer\PicPic.nsi`, built with [NSIS](https://nsis.sourceforge.io/). The paths must be absolute:
+
+```bash
+makensis /DVERSION=<x.y.z> "/DSRCDIR=<folder with PicPic.exe and the DLLs>" "/DOUTFILE=<setup path>" installer\PicPic.nsi
+```
+
+To get a test setup and portable zip without build tools, run the **Build** workflow on GitHub (`.github/workflows/build.yml`).

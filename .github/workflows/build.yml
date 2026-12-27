@@ -1,0 +1,232 @@
+name: Build
+
+# A setup and a portable zip to try on a PC without build tools. Not signed, not a release.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - installer/**
+      - .github/workflows/build.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Setup and portable zip
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      # The image with Server 2025 has no NSIS. Update version and hash together, by hand.
+      - name: Install NSIS
+        env:
+          NSIS_VERSION: "3.13"
+          NSIS_SHA256: ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
+        run: |
+          $zip = "$env:RUNNER_TEMP\nsis.zip"
+          curl.exe -fsSL --retry 5 --retry-all-errors -o $zip "https://downloads.sourceforge.net/project/nsis/NSIS%203/$env:NSIS_VERSION/nsis-$env:NSIS_VERSION.zip"
+          if ($LASTEXITCODE) { throw "NSIS download failed" }
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:NSIS_SHA256) { throw "NSIS hash is $hash" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\nsis"
+          "MAKENSIS=$env:RUNNER_TEMP\nsis\nsis-$env:NSIS_VERSION\makensis.exe" >> $env:GITHUB_ENV
+
+      # Never --all-features: the e2e feature opens a test server.
+      - run: cargo build --release --locked -p picpic
+
+      - name: Collect the app files
+        run: |
+          $metadata = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw "cargo metadata failed" }
+          $version = ($metadata.packages | Where-Object name -EQ picpic).version
+          if (-not $version) { throw "no version for picpic" }
+
+          $app = "$env:RUNNER_TEMP\app"
+          New-Item -ItemType Directory $app | Out-Null
+          Copy-Item target\release\PicPic.exe $app
+          # The DLLs native\ has to hold are the ones its table lists.
+          $dlls = Select-String -Path native\README.md -Pattern '^\| `([^`]+\.dll)` \|' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+          if (-not $dlls) { throw "no DLL listed in native\README.md" }
+          foreach ($dll in $dlls) { Copy-Item "native\$dll" $app }
+          $unlisted = Get-ChildItem native\*.dll | Where-Object Name -NotIn $dlls
+          if ($unlisted) { throw "not listed in native\README.md: $($unlisted.Name)" }
+          Get-ChildItem $app | Format-Table Name, Length
+
+          $dist = "$env:RUNNER_TEMP\dist"
+          New-Item -ItemType Directory $dist | Out-Null
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "APP_DIR=$app" >> $env:GITHUB_ENV
+          "SETUP=$dist\PicPic-$version-setup.exe" >> $env:GITHUB_ENV
+          "PORTABLE=$dist\PicPic-$version-portable.zip" >> $env:GITHUB_ENV
+
+      - name: Build the setup
+        run: |
+          # /V3: information, warnings and errors.
+          & $env:MAKENSIS /V3 "/DVERSION=$env:VERSION" "/DSRCDIR=$env:APP_DIR" "/DOUTFILE=$env:SETUP" installer\PicPic.nsi
+
+      - name: Build the portable zip
+        run: Compress-Archive -Path "$env:APP_DIR\*", LICENSE, app\assets\FluentSystemIcons-LICENSE.txt -DestinationPath $env:PORTABLE
+
+      - name: Smoke test
+        timeout-minutes: 5
+        run: |
+          function Check($ok, $what) {
+            if (-not $ok) { throw "failed: $what" }
+            "ok: $what"
+          }
+
+          function Wait-Until($what, [scriptblock]$condition) {
+            $limit = (Get-Date).AddSeconds(60)
+            while (-not (& $condition)) {
+              if ((Get-Date) -gt $limit) { throw "timed out: $what" }
+              Start-Sleep -Milliseconds 500
+            }
+            "ok: $what"
+          }
+
+          function Invoke-Setup($exe) {
+            $p = Start-Process $exe -ArgumentList /S -PassThru
+            $null = $p.Handle # Without it, ExitCode stays empty.
+            if (-not $p.WaitForExit(120000)) { $p.Kill($true); throw "$exe did not finish" }
+            Check ($p.ExitCode -eq 0) "$exe exit code $($p.ExitCode)"
+          }
+
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Window {
+            [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+          }
+          '@
+
+          # The picture is plain magenta and sits in the middle of the window.
+          function Test-Shown($window) {
+            $rect = [Window+Rect]::new()
+            if ($window -eq 0 -or -not [Window]::GetWindowRect($window, [ref]$rect)) { return $false }
+            $bitmap = [System.Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $dc = $graphics.GetHdc()
+            $null = [Window]::PrintWindow($window, $dc, 2) # PW_RENDERFULLCONTENT
+            $graphics.ReleaseHdc($dc)
+            $colour = $bitmap.GetPixel($bitmap.Width / 2, $bitmap.Height / 2)
+            $graphics.Dispose()
+            $bitmap.Dispose()
+            $colour.R -gt 240 -and $colour.G -lt 15 -and $colour.B -gt 240
+          }
+
+          # Only the picture's own colour proves it was opened: the title keeps the name of a file that failed to
+          # load, and a "missing DLL" box also keeps the process alive.
+          function Start-App($exe) {
+            $p = Start-Process $exe -ArgumentList "`"$picture`"" -WorkingDirectory $env:RUNNER_TEMP -PassThru
+            Wait-Until "$exe shows the picture" {
+              $p.Refresh()
+              if ($p.HasExited) { throw "$exe exited with $($p.ExitCode)" }
+              Test-Shown $p.MainWindowHandle
+            } | Out-Host
+            $p
+          }
+
+          function Stop-App($p) {
+            Start-Sleep -Seconds 5
+            Check (-not $p.HasExited) "still running after 5 seconds"
+            $p.Kill()
+            $p.WaitForExit()
+          }
+
+          function Get-Value($key, $name) {
+            if (Test-Path -LiteralPath $key) { (Get-Item -LiteralPath $key).GetValue($name) }
+          }
+
+          function Test-Value($key, $name) {
+            (Test-Path -LiteralPath $key) -and (Get-Item -LiteralPath $key).GetValueNames() -contains $name
+          }
+
+          $picture = "$env:RUNNER_TEMP\smoke.png"
+          $bitmap = [System.Drawing.Bitmap]::new(400, 300)
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.Clear([System.Drawing.Color]::Magenta)
+          $graphics.Dispose()
+          $bitmap.Save($picture, [System.Drawing.Imaging.ImageFormat]::Png)
+          $bitmap.Dispose()
+          $files = (Get-ChildItem $env:APP_DIR).Name
+
+          $install = "$env:LOCALAPPDATA\Programs\PicPic"
+          $exe = "$install\PicPic.exe"
+          $command = "`"$exe`" `"%1`""
+          $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PicPic.lnk"
+          $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PicPic'
+          $classes = 'HKCU:\Software\Classes'
+          $application = "$classes\Applications\PicPic.exe"
+          $extensions = '.jpg', '.jfif'
+
+          "--- Install"
+          Invoke-Setup $env:SETUP
+          foreach ($file in @($files) + 'FluentSystemIcons-LICENSE.txt', 'Uninstall.exe') {
+            Check (Test-Path "$install\$file") "installed $file"
+          }
+          Check (Test-Path $shortcut) "Start menu shortcut"
+          Check ((Get-Value $uninstall DisplayVersion) -eq $env:VERSION) "uninstall entry has version $env:VERSION"
+          Check ((Get-Value "$classes\picpic\shell\open\command" '') -eq $command) "picpic: protocol registered"
+
+          "--- First start"
+          $running = Start-App $exe
+          # The app writes "Open with" on its first start, not the setup.
+          foreach ($ext in $extensions) {
+            Wait-Until "Open with registered for $ext" {
+              (Get-Value "$classes\PicPic$ext\shell\open\command" '') -eq $command -and
+              (Test-Value "$classes\$ext\OpenWithProgids" "PicPic$ext") -and
+              (Test-Value "$application\SupportedTypes" $ext)
+            }
+          }
+          Stop-App $running
+
+          "--- Uninstall"
+          # The uninstaller runs a copy of itself and returns at once. Removing its entry is its last step.
+          Invoke-Setup "$install\Uninstall.exe"
+          Wait-Until "uninstall entry removed" { -not (Test-Path $uninstall) }
+          Wait-Until "install folder removed" { -not (Test-Path $install) }
+          Check (-not (Test-Path $shortcut)) "Start menu shortcut removed"
+          Check (-not (Test-Path "$classes\picpic")) "picpic: protocol removed"
+          Check (-not (Test-Path "$classes\AppUserModelId\MithunWijayasiri.PicPic")) "notification identity removed"
+          Check (-not (Test-Path $application)) "application entry removed"
+          $left = Get-ChildItem $classes -Name | Where-Object { $_ -like 'PicPic.*' }
+          Check (-not $left) "file types removed $left"
+          foreach ($ext in $extensions) {
+            Check (-not (Test-Value "$classes\$ext\OpenWithProgids" "PicPic$ext")) "Open with removed for $ext"
+          }
+
+          "--- Portable zip"
+          $portable = "$env:RUNNER_TEMP\portable"
+          Expand-Archive $env:PORTABLE $portable
+          foreach ($file in @($files) + 'LICENSE', 'FluentSystemIcons-LICENSE.txt') {
+            Check (Test-Path "$portable\$file") "unzipped $file"
+          }
+          Stop-App (Start-App "$portable\PicPic.exe")
+
+      # archive: false: each download is the file itself, not a zip around it. The artifact takes the file's name.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.SETUP }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.PORTABLE }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
