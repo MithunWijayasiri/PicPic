@@ -398,6 +398,9 @@ impl ImageHost {
         let Some(ui) = self.ui.upgrade() else { return };
         let (fit_now, pending) = resolve_pending(self.state.borrow().fit_pending, (ui.get_view_width(), ui.get_view_height()));
         self.state.borrow_mut().fit_pending = pending;
+        if std::env::var_os("PICPIC_TRACE").is_some() {
+            eprintln!("DIAG view resized {}x{}, fit_now {fit_now}, fitted {}", ui.get_view_width(), ui.get_view_height(), self.state.borrow().fitted);
+        }
         // The cropper keeps the image fitted: its selection is in image pixels, so the overlay follows. A fitted image follows the window.
         if fit_now || self.locked.get() || self.state.borrow().fitted { self.fit() } else { self.update(viewport::clamp) }
     }
