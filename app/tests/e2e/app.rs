@@ -18,7 +18,9 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SendMessageW, SetWindowPos, WM_NCHITTEST};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SendMessageW, SetWindowPos, WM_NCHITTEST, WS_EX_TOPMOST,
+};
 use windows::core::BOOL;
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
@@ -196,6 +198,34 @@ impl App {
         // Screen coordinates, x in the low word.
         let lparam = (point.x as u16 as u32 | (point.y as u16 as u32) << 16) as i32 as isize;
         Some(unsafe { SendMessageW(hwnd, WM_NCHITTEST, None, Some(LPARAM(lparam))) }.0 as u32)
+    }
+
+    /// Waits until the native window is always on top, or not.
+    #[track_caller]
+    pub fn wait_topmost_style(&self, on: bool) {
+        self.wait(&format!("always on top to be {on}"), |app| {
+            let style = unsafe { GetWindowLongW(app.hwnd()?, GWL_EXSTYLE) } as u32;
+            ((style & WS_EX_TOPMOST.0 != 0) == on).then_some(())
+        });
+    }
+
+    /// The same, and the button named by a string key says so.
+    #[track_caller]
+    pub fn wait_topmost(&self, key: &str, on: bool) {
+        self.wait_topmost_style(on);
+        let label = self.string(key);
+        self.wait(&format!("the button {label:?} to be checked: {on}"), |app| {
+            let properties = app.try_call("get_element_properties", json!({ "elementHandle": app.find("Button", &label)? })).ok()?;
+            // False is left out of the answer.
+            (properties["accessibleCheckable"] == true && properties["accessibleChecked"].as_bool().unwrap_or(false) == on).then_some(())
+        });
+    }
+
+    /// Position and size of the native window.
+    pub fn window_rect(&self) -> Option<RECT> {
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(self.hwnd()?, &mut rect).ok()? };
+        Some(rect)
     }
 
     /// Makes the window as narrow as the user can (the frame's minimum, which a resize from code would pass), and returns once it is.

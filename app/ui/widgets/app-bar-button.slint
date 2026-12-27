@@ -14,6 +14,8 @@ export struct BarRect {
 // Every one of them is listed in `TitleBar.button-rects`, or it drags the window instead of being clicked.
 export component AppBarButton inherits Rectangle {
     in property <string> glyph;
+    // Filled icon in a 20 x 20 box, drawn when `glyph` is empty.
+    in property <string> path-data;
     // Accessible name and tooltip.
     in property <string> label;
     // Appended to the tooltip.
@@ -21,6 +23,9 @@ export component AppBarButton inherits Rectangle {
     in property <bool> enabled: true;
     // Keeps the hover fill: the button of an open panel.
     in property <bool> active;
+    // A button that switches something on and off, and its state: yellow while on.
+    in property <bool> checkable;
+    in property <bool> checked;
     out property <BarRect> rect: {
         x: self.absolute-position.x,
         y: self.absolute-position.y,
@@ -32,9 +37,12 @@ export component AppBarButton inherits Rectangle {
     width: 36px;
     height: 36px;
     border-radius: Theme.bar-button-radius;
-    background: root.enabled && touch.pressed ? Theme.title-button-pressed : (root.enabled && touch.has-hover) || root.active ? Theme.title-button-hover : transparent;
+    background: root.checked ? (touch.pressed ? Theme.switched-on-pressed : touch.has-hover ? Theme.switched-on-hover : Theme.switched-on)
+        : root.enabled && touch.pressed ? Theme.title-button-pressed : (root.enabled && touch.has-hover) || root.active ? Theme.title-button-hover : transparent;
     accessible-role: button;
     accessible-label: root.label;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
     accessible-action-default => {
         if root.enabled {
             root.clicked();
@@ -43,8 +51,12 @@ export component AppBarButton inherits Rectangle {
 
     Icon {
         glyph: root.glyph;
-        size: 16px;
-        tint: root.enabled ? Theme.text-primary : Theme.text-disabled;
+        path-data: root.path-data;
+        viewbox-width: 20;
+        viewbox-height: 20;
+        // A 16px glyph is drawn at 20px (icon.slint): the filled icon has to match it.
+        size: root.glyph == "" ? 20px : 16px;
+        tint: root.checked ? Theme.switched-on-icon : root.enabled ? Theme.text-primary : Theme.text-disabled;
     }
 
     touch := TipArea {

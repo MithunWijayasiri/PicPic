@@ -34,7 +34,7 @@ export component CaptionButtons inherits HorizontalLayout {
     CaptionButton { glyph: "\u{F368}"; hover: root.caption-hover == 3; pressed: root.caption-pressed == 3; is-close: true; }
 }
 
-// The one bar: menu and file on the left, zoom and edit centered on the window, file info beside the caption buttons.
+// The one bar: menu and file on the left, zoom and edit centered on the window, file info and the pin beside the caption buttons.
 // Everything in it that is not an AppBarButton drags the window (frame.rs). Children are placed by hand, so the bar sets no window minimum.
 export component TitleBar inherits Rectangle {
     in property <string> file-name;
@@ -51,6 +51,7 @@ export component TitleBar inherits Rectangle {
         crop.rect,
         delete.rect,
         info.rect,
+        pin.rect,
     ];
     height: 48px;
     background: Theme.bar-background;
@@ -192,6 +193,18 @@ export component TitleBar inherits Rectangle {
                 } else {
                     Commands.file-info();
                 }
+            }
+        }
+        // ic_fluent_pin_20: outline while off, filled while on.
+        pin := AppBarButton {
+            glyph: AppState.always-on-top ? "" : "\u{F601}";
+            path-data: "M13.33 2.62a2 2 0 0 0-3.2.52L8.38 6.6a1.5 1.5 0 0 1-.78.72L4 8.75a1 1 0 0 0-.33 1.64l2.61 2.6L3 16.3v.7h.7L7 13.72l2.61 2.6a1 1 0 0 0 1.64-.33l1.43-3.59q.22-.53.72-.78l3.46-1.73a2 2 0 0 0 .52-3.2z";
+            label: Tr.t("TITLEBAR_ALWAYS_ON_TOP");
+            shortcut: "Ctrl+T";
+            checkable: true;
+            checked: AppState.always-on-top;
+            clicked => {
+                Commands.toggle-always-on-top();
             }
         }
     }

@@ -12,6 +12,7 @@ paths:
 - Reuse `app/ui/widgets/` before adding a component. `std-widgets` only for what is missing there; its look does not follow `Theme`.
 - Rust talks to the UI through globals (`Commands`, `AppState` in `app/ui/app-state.slint`, `SettingsState`, `AboutState`). New action → callback on `Commands`, enabled state decided in `app/src/ui_state.rs`.
 - Title bar (`app/ui/titlebar.slint`): everything drags the window except the elements listed in `TitleBar.button-rects`. New bar button → add it there, to the e2e hit test, and check it at the minimum width.
+- Yellow (`Theme.switched-on`) is only for something that is switched on: `AppBarButton { checkable; checked }`. An open panel is `active`, which stays neutral.
 - Nothing may change the window's size limits while it runs (a layout around something that shows, hides or resizes does): on Windows winit then grows the frameless window by a caption's height.
 - Shortcuts live in the one `key-pressed` handler of `main.slint`. Show the shortcut in the tooltip or menu entry too.
 

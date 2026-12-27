@@ -10,6 +10,9 @@ use app::{ALT, App, CONTROL, ESCAPE, F1, F10, F11, RIGHT, Shown, picture};
 use viewer_core::settings::Theme;
 use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTCLIENT};
 
+/// The button that keeps the window above the others.
+const PIN: &str = "TITLEBAR_ALWAYS_ON_TOP";
+
 /// A temp folder of test pictures, deleted on drop.
 struct Pictures(tempfile::TempDir);
 
@@ -86,6 +89,7 @@ fn bar_buttons_are_clickable_and_the_rest_drags() {
         "FOOTER_TOOLBAR_TRANSFORM_CROP",
         "FOOTER_TOOLBAR_MENU_FILE_DELETE",
         "FOOTER_TOOLBAR_MENU_FILE_INFO",
+        PIN,
     ];
     let check = || {
         for key in buttons {
@@ -114,6 +118,43 @@ fn file_info_button_opens_and_closes_the_panel() {
     app.click("FOOTER_TOOLBAR_MENU_FILE_INFO");
     app.wait_string_gone("FILE_INFORMATION_FOLDER_PATH");
     app.wait_shown("the picture as before", |shown| *shown == before);
+}
+
+#[test]
+fn always_on_top_switches_by_button_and_shortcut() {
+    let app = App::start("pin", Theme::Dark, None);
+    app.wait_topmost(PIN, false);
+    let before = app.window_rect().expect("a window");
+    let same_place = |step: &str| assert_eq!(app.window_rect(), Some(before), "{step}");
+
+    app.click(PIN);
+    app.wait_topmost(PIN, true);
+    same_place("switched on by the button");
+
+    app.press(&[], F11);
+    app.wait_button_gone("FOOTER_TOOLBAR_MENU");
+    app.wait("the window to fill the screen", |app| app.window_rect().filter(|&rect| rect != before));
+    app.wait_topmost_style(true);
+    app.press(&[], F11);
+    app.wait("the window to be back in place", |app| app.window_rect().filter(|&rect| rect == before));
+    app.wait_topmost(PIN, true);
+
+    app.press(&[CONTROL], "t");
+    app.wait_topmost(PIN, false);
+    same_place("switched off by the shortcut");
+
+    // The shortcut works in fullscreen, where the button is hidden.
+    app.press(&[], F11);
+    app.wait("the window to fill the screen", |app| app.window_rect().filter(|&rect| rect != before));
+    app.press(&[CONTROL], "t");
+    app.wait_topmost_style(true);
+    app.press(&[], F11);
+    app.wait("the window to be back in place", |app| app.window_rect().filter(|&rect| rect == before));
+    app.wait_topmost(PIN, true);
+
+    app.click(PIN);
+    app.wait_topmost(PIN, false);
+    same_place("switched off by the button");
 }
 
 #[test]
@@ -221,6 +262,10 @@ fn screenshots(prefix: &str, theme: Theme) {
 
     app.narrow();
     shot("11-minimum-width");
+
+    app.click(PIN);
+    app.wait_topmost(PIN, true);
+    shot("12-always-on-top");
 }
 
 #[test]

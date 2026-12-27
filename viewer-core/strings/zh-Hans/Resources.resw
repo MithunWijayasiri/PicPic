@@ -276,4 +276,7 @@
   <data name="TITLEBAR_POSITION" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
+  <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
+    <value>始终置顶</value>
+  </data>
 </root>

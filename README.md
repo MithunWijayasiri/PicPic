@@ -21,6 +21,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 - Copies and pastes through the clipboard, and opens a file you drop on the window.
 - Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
 - Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
+- Stays above other windows when you turn on **Always on top**.
 - Has light and dark themes and an optional checkerboard behind transparent images.
 - Speaks English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese.
 - Adds itself to the Windows **Open with** menu without changing your default apps.
@@ -59,6 +60,7 @@ Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in
 | Zoom in / out | `+` / `-` |
 | Zoom to fit / actual size | `Ctrl+0` / `Ctrl+1` |
 | Fullscreen | `F11` |
+| Always on top | `Ctrl+T` |
 | Crop | `Alt+C` |
 | Rotate left / right | `Alt+←` / `Alt+→` |
 | Flip horizontally / vertically | `Alt+H` / `Alt+V` |
