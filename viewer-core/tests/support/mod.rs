@@ -11,7 +11,7 @@ pub fn fixture_dir() -> tempfile::TempDir {
 }
 
 /// libheif and libjxl load from the folder of the running exe. Copies `native\*.dll` next to this test executable,
-/// once per process.
+/// once per process. A test must get here before its first load: the loaders cache a failure.
 fn copy_native_dlls() {
     static COPIED: Once = Once::new();
     COPIED.call_once(|| {
@@ -21,7 +21,10 @@ fn copy_native_dlls() {
             let src = entry.expect("native dir entry").path();
             if src.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")) {
                 let dst = exe.with_file_name(src.file_name().expect("file name"));
-                std::fs::copy(&src, &dst).unwrap_or_else(|e| panic!("copy {}: {e}", src.display()));
+                // Windows refuses to overwrite a loaded DLL: leave a current copy alone, another run may be using it.
+                if std::fs::read(&dst).ok() != Some(std::fs::read(&src).expect("read DLL")) {
+                    std::fs::copy(&src, &dst).unwrap_or_else(|e| panic!("copy {}: {e}", src.display()));
+                }
             }
         }
     });
