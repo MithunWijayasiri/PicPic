@@ -64,7 +64,7 @@ trait Backend: Send + Sync {
     fn apply(&self) -> Result<(), String>;
 }
 
-/// `IMAGEVIEWER_UPDATE_FEED` points at a folder holding `latest.json` and the setup, to test an update without GitHub.
+/// `PICPIC_UPDATE_FEED` points at a folder holding `latest.json` and the setup, to test an update without GitHub.
 enum Source {
     Web(ureq::Agent),
     Folder(PathBuf),
@@ -115,7 +115,7 @@ fn web_agent() -> ureq::Agent {
 
 /// Version of `name` when it is exactly a setup file name.
 fn setup_version(name: &str) -> Option<&str> {
-    name.strip_prefix("ImageViewer-")?.strip_suffix("-setup.exe")
+    name.strip_prefix("PicPic-")?.strip_suffix("-setup.exe")
 }
 
 /// The newest downloaded setup newer than `current`; a `.part` (interrupted or unverified download) never counts.
@@ -157,9 +157,9 @@ const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 impl Feed {
     fn new() -> Self {
         let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-        let source = std::env::var_os("IMAGEVIEWER_UPDATE_FEED").filter(|v| !v.is_empty()).map_or_else(|| Source::Web(web_agent()), |dir| Source::Folder(dir.into()));
+        let source = std::env::var_os("PICPIC_UPDATE_FEED").filter(|v| !v.is_empty()).map_or_else(|| Source::Web(web_agent()), |dir| Source::Folder(dir.into()));
         Self {
-            cache: local.join("Image Viewer").join("updates"),
+            cache: local.join("PicPic").join("updates"),
             source,
             public_key: feed::PUBLIC_KEY,
             settings: Settings::app(),
@@ -615,7 +615,7 @@ mod tests {
         }
     }
 
-    const FILES: [&str; 4] = ["ImageViewer-2.7.0-setup.exe", "ImageViewer-2.8.0-setup.exe.part", "ImageViewer-2.5.0-setup.exe", "notes.txt"];
+    const FILES: [&str; 4] = ["PicPic-2.7.0-setup.exe", "PicPic-2.8.0-setup.exe.part", "PicPic-2.5.0-setup.exe", "notes.txt"];
 
     fn dir_with(files: &[&str]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
@@ -641,7 +641,7 @@ mod tests {
     fn prune_keeps_only_named() {
         let dir = dir_with(&FILES);
         prune(dir.path(), Some("2.7.0"));
-        assert_eq!(names(dir.path()), ["ImageViewer-2.7.0-setup.exe", "notes.txt"]);
+        assert_eq!(names(dir.path()), ["PicPic-2.7.0-setup.exe", "notes.txt"]);
         prune(dir.path(), None);
         assert_eq!(names(dir.path()), ["notes.txt"]);
     }
@@ -663,9 +663,9 @@ mod tests {
     fn feed_rig(name: &str, json: &str, setup: &[u8]) -> FeedRig {
         let source = tempfile::tempdir().unwrap();
         std::fs::write(source.path().join("latest.json"), json).unwrap();
-        std::fs::write(source.path().join("ImageViewer-99.0.0-setup.exe"), setup).unwrap();
+        std::fs::write(source.path().join("PicPic-99.0.0-setup.exe"), setup).unwrap();
         let cache = tempfile::tempdir().unwrap();
-        let key = format!(r"SOFTWARE\Dragon Industries\Image Viewer Tests\app-updates-{name}-{}", std::process::id());
+        let key = format!(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests\app-updates-{name}-{}", std::process::id());
         let feed = Feed {
             cache: cache.path().join("updates"),
             source: Source::Folder(source.path().into()),
@@ -679,8 +679,8 @@ mod tests {
 
     fn full_json() -> String {
         format!(
-            r#"{{"version":"99.0.0","platforms":{{"windows-x86_64":{{"url":"https://example.com/download/ImageViewer-99.0.0-setup.exe","signature":"{}"}}}}}}"#,
-            feed::tests::TEST_SIGNATURE
+            r#"{{"version":"99.0.0","platforms":{{"windows-x86_64":{{"url":"https://example.com/download/PicPic-99.0.0-setup.exe","signature":"{}"}}}}}}"#,
+            feed::tests::test_signature()
         )
     }
 
@@ -698,7 +698,7 @@ mod tests {
         );
         assert_eq!(max.load(Ordering::SeqCst), 100);
         assert_eq!(r.feed.pending_version().as_deref(), Some("99.0.0"));
-        assert_eq!(names(&r.cache.path().join("updates")), ["ImageViewer-99.0.0-setup.exe"]);
+        assert_eq!(names(&r.cache.path().join("updates")), ["PicPic-99.0.0-setup.exe"]);
     }
 
     #[test]
@@ -726,10 +726,10 @@ mod tests {
         let r = feed_rig("check-during-download", &full_json(), feed::tests::TEST_PAYLOAD);
         let cache = r.cache.path().join("updates");
         std::fs::create_dir_all(&cache).unwrap();
-        std::fs::write(cache.join("ImageViewer-99.0.0-setup.exe.part"), b"x").unwrap();
+        std::fs::write(cache.join("PicPic-99.0.0-setup.exe.part"), b"x").unwrap();
         let held = r.feed.downloading.lock().unwrap();
         r.feed.check().unwrap();
-        assert_eq!(names(&cache), ["ImageViewer-99.0.0-setup.exe.part"]);
+        assert_eq!(names(&cache), ["PicPic-99.0.0-setup.exe.part"]);
         drop(held);
         r.feed.check().unwrap();
         assert!(names(&cache).is_empty());

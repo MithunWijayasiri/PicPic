@@ -8,10 +8,10 @@ fn main() {
 
     // FileVersion and ProductVersion (string and numeric) default to CARGO_PKG_VERSION.
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("assets/ImageViewer.ico")
+    res.set_icon("assets/PicPic.ico")
         .set_manifest_file("app.manifest")
-        .set("ProductName", "Image Viewer")
-        .set("CompanyName", "Dragon Industries")
-        .set("FileDescription", "Image Viewer");
+        .set("ProductName", "PicPic")
+        .set("CompanyName", "Mithun Wijayasiri")
+        .set("FileDescription", "PicPic");
     res.compile().expect("Windows resource compilation failed");
 }

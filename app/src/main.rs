@@ -40,9 +40,9 @@ use windows::core::PWSTR;
 
 slint::include_modules!();
 
-const PRODUCT_NAME: &str = "Image Viewer";
+const PRODUCT_NAME: &str = "PicPic";
 
-/// Same format as `MainWindow.UpdateTitle` in 1.x: "prefix - Image Viewer", or the bare product name.
+/// Same format as `MainWindow.UpdateTitle` in 1.x: "prefix - PicPic", or the bare product name.
 fn window_title(prefix: Option<&str>) -> String {
     match prefix {
         Some(prefix) if !prefix.is_empty() => format!("{prefix} - {PRODUCT_NAME}"),
@@ -245,8 +245,8 @@ mod tests {
 
     #[test]
     fn title_matches_update_title_format() {
-        assert_eq!(window_title(None), "Image Viewer");
-        assert_eq!(window_title(Some("")), "Image Viewer");
-        assert_eq!(window_title(Some("photo.jpg")), "photo.jpg - Image Viewer");
+        assert_eq!(window_title(None), "PicPic");
+        assert_eq!(window_title(Some("")), "PicPic");
+        assert_eq!(window_title(Some("photo.jpg")), "photo.jpg - PicPic");
     }
 }

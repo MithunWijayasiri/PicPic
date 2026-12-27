@@ -142,7 +142,7 @@ pub fn get_dib(owner: HWND) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
-    // Ignored by default: it overwrites the user's clipboard. Run with `cargo test -p imageviewer -- --ignored`.
+    // Ignored by default: it overwrites the user's clipboard. Run with `cargo test -p picpic -- --ignored`.
     #[test]
     #[ignore]
     fn dib_round_trips_through_the_clipboard() {

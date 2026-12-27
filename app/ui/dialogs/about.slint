@@ -61,22 +61,31 @@ export component AboutDialog inherits ContentDialog {
             Image {
                 width: 96px;
                 height: 96px;
-                source: @image-url("../../assets/ImageViewer.ico");
+                source: @image-url("../../assets/PicPic.ico");
                 image-fit: contain;
             }
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 1;
                 Text {
-                    text: "Image Viewer";
+                    text: "PicPic";
                     color: Theme.text-primary;
                     font-size: 16px;
                     font-weight: 700;
                 }
                 Text {
-                    text: "By DragonOfMercy";
+                    text: Tr.t("ABOUT_AUTHOR");
                     color: Theme.text-primary;
                     font-size: 12px;
+                }
+                HorizontalLayout {
+                    padding-top: 4px;
+                    alignment: start;
+                    HyperlinkButton {
+                        font-size: 12px;
+                        text: Tr.t("ABOUT_BASED_ON");
+                        url: "https://github.com/dragonofmercy/image-viewer";
+                    }
                 }
                 HorizontalLayout {
                     padding-top: 12px;

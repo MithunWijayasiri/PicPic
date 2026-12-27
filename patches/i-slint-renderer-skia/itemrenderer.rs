@@ -1275,7 +1275,7 @@ impl GlyphRenderer for SkiaItemRenderer<'_> {
         };
         let mut font = skia_safe::Font::from_typeface(type_face, font_size.get());
         font.set_subpixel(true);
-        // ImageViewer patch: ClearType-like LCD text; grayscale antialiasing looked blurred for dark text on a light background.
+        // PicPic patch: ClearType-like LCD text; grayscale antialiasing looked blurred for dark text on a light background.
         // Skia falls back to grayscale where LCD cannot work (non-opaque layers), and the target surface carries the pixel geometry.
         font.set_edging(skia_safe::font::Edging::SubpixelAntiAlias);
         // The typeface itself is cached (keyed on blob + variation settings, not synthesis), so

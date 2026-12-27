@@ -57,7 +57,7 @@ mod tests {
         let xml = update_xml("A <new> \"version\" & more", "Download", UPDATE_URI);
         assert_eq!(
             xml,
-            "<toast launch=\"dragon-imageviewer:about\" activationType=\"protocol\"><visual><binding template=\"ToastGeneric\"><text>A &lt;new&gt; &quot;version&quot; &amp; more</text></binding></visual><actions><action content=\"Download\" arguments=\"dragon-imageviewer:update\" activationType=\"protocol\"/></actions></toast>"
+            "<toast launch=\"picpic:about\" activationType=\"protocol\"><visual><binding template=\"ToastGeneric\"><text>A &lt;new&gt; &quot;version&quot; &amp; more</text></binding></visual><actions><action content=\"Download\" arguments=\"picpic:update\" activationType=\"protocol\"/></actions></toast>"
         );
     }
 
@@ -66,7 +66,7 @@ mod tests {
         let xml = update_xml("An update is available", "Show update", ABOUT_URI);
         assert_eq!(
             xml,
-            "<toast launch=\"dragon-imageviewer:about\" activationType=\"protocol\"><visual><binding template=\"ToastGeneric\"><text>An update is available</text></binding></visual><actions><action content=\"Show update\" arguments=\"dragon-imageviewer:about\" activationType=\"protocol\"/></actions></toast>"
+            "<toast launch=\"picpic:about\" activationType=\"protocol\"><visual><binding template=\"ToastGeneric\"><text>An update is available</text></binding></visual><actions><action content=\"Show update\" arguments=\"picpic:about\" activationType=\"protocol\"/></actions></toast>"
         );
     }
 }

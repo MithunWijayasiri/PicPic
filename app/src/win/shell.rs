@@ -75,12 +75,12 @@ mod tests {
         assert_eq!(editor_program("photoshop.exe"), "photoshop.exe");
     }
 
-    // Ignored by default: it leaves the file in the real recycle bin. Run with `cargo test -p imageviewer -- --ignored`.
+    // Ignored by default: it leaves the file in the real recycle bin. Run with `cargo test -p picpic -- --ignored`.
     #[test]
     #[ignore]
     fn recycles_a_file_of_its_own_temp_directory() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let file = dir.path().join("imageviewer-recycle-test \u{5199}.PNG");
+        let file = dir.path().join("picpic-recycle-test \u{5199}.PNG");
         std::fs::write(&file, b"x").expect("write");
         assert!(super::recycle(super::HWND::default(), &file));
         assert!(!file.exists());

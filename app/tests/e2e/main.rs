@@ -1,4 +1,4 @@
-//! End-to-end tests: the real exe on a real window. Run with `cargo test -p imageviewer --features e2e --test e2e`.
+//! End-to-end tests: the real exe on a real window. Run with `cargo test -p picpic --features e2e --test e2e`.
 //!
 //! Controls are found by string key and accessible role, or used by shortcut, never by position or element id: a redesign keeps the tests.
 

@@ -19,7 +19,7 @@ Needs Windows, rustup (version from `rust-toolchain.toml`), Visual Studio Build 
 ```bash
 cargo build
 cargo test -p <crate> <filter>
-cargo run -p imageviewer -- <image path>
+cargo run -p picpic -- <image path>
 ```
 
 Checks, same as CI (`.github/workflows/ci.yml`):

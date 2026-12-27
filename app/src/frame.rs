@@ -64,7 +64,7 @@ fn set_cloaked(hwnd: HWND, cloaked: bool) {
     unsafe {
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, std::ptr::from_ref(&value).cast(), size_of::<i32>() as u32);
     }
-    if std::env::var_os("IMAGEVIEWER_TRACE").is_some() {
+    if std::env::var_os("PICPIC_TRACE").is_some() {
         thread_local!(static SINCE: Cell<Option<std::time::Instant>> = const { Cell::new(None) });
         let ms = SINCE.replace(Some(std::time::Instant::now())).map_or(0, |t| t.elapsed().as_millis());
         eprintln!("trace frame cloaked={cloaked} after_ms={ms}");

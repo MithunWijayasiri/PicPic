@@ -86,7 +86,7 @@ pub struct Controller {
     strings: Rc<RefCell<Strings>>,
     /// Frame timer of the playing animation. Held here so the controller dropping (or `stop_animation`) ends it.
     anim: slint::Timer,
-    /// IMAGEVIEWER_TRACE set at startup: one timing line per load on stderr.
+    /// PICPIC_TRACE set at startup: one timing line per load on stderr.
     trace: bool,
 }
 
@@ -108,7 +108,7 @@ impl Controller {
             modal: Cell::new(false),
             strings,
             anim: slint::Timer::default(),
-            trace: std::env::var_os("IMAGEVIEWER_TRACE").is_some(),
+            trace: std::env::var_os("PICPIC_TRACE").is_some(),
         });
         CURRENT.with(|c| *c.borrow_mut() = Rc::downgrade(&controller));
         let weak = Rc::downgrade(&controller);

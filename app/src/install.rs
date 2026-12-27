@@ -1,4 +1,4 @@
-//! Install integration: the NSIS setup switches, the update protocol, the toast identity and the 1.x toast activator.
+//! Install integration: the NSIS setup switches, the update protocol, and the toast identity.
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -11,8 +11,8 @@ use winreg::enums::*;
 
 use crate::launch::PROTOCOL;
 
-pub const REPOSITORY_URL: &str = "https://github.com/dragonofmercy/image-viewer";
-pub const AUMID: &str = "velopack.Dragon.ImageViewer";
+pub const REPOSITORY_URL: &str = "https://github.com/MithunWijayasiri/PicPic";
+pub const AUMID: &str = "MithunWijayasiri.PicPic";
 
 /// `root` is "" in production; tests pass a sandbox prefix prepended to every key path.
 pub struct Integration {
@@ -35,12 +35,6 @@ fn exe() -> Option<PathBuf> {
     std::env::current_exe().map_err(|e| eprintln!("cannot locate the executable: {e}")).ok()
 }
 
-/// `{` + 36 hex digits and dashes + `}`, so the value can never walk out of the CLSID key.
-#[allow(clippy::string_slice)] // the braces checked first are one byte each
-fn is_guid(s: &str) -> bool {
-    s.len() == 38 && s.starts_with('{') && s.ends_with('}') && s[1..37].chars().all(|c| c.is_ascii_hexdigit() || c == '-')
-}
-
 impl Integration {
     pub fn new(root: &str) -> Self {
         Self { root: root.to_string() }
@@ -61,12 +55,12 @@ impl Integration {
     pub fn register(&self, exe: &Path) -> io::Result<()> {
         let exe = exe.to_str().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "executable path is not valid Unicode"))?;
         let (key, _) = Self::hkcu().create_subkey(self.classes(PROTOCOL))?;
-        key.set_value("", &"URL:Image Viewer")?;
+        key.set_value("", &"URL:PicPic")?;
         key.set_value("URL Protocol", &"")?;
         let (cmd, _) = Self::hkcu().create_subkey(self.classes(&format!(r"{PROTOCOL}\shell\open\command")))?;
         cmd.set_value("", &format!("\"{exe}\" \"%1\""))?;
         let (id, _) = Self::hkcu().create_subkey(self.aumid_key())?;
-        id.set_value("DisplayName", &"Image Viewer")?;
+        id.set_value("DisplayName", &"PicPic")?;
         id.set_value("IconUri", &exe)?;
         Ok(())
     }
@@ -75,18 +69,6 @@ impl Integration {
         let protocol = ignore_missing(Self::hkcu().delete_subkey_all(self.classes(PROTOCOL)));
         let identity = ignore_missing(Self::hkcu().delete_subkey_all(self.aumid_key()));
         protocol.and(identity)
-    }
-
-    /// 1.x registered a Windows App SDK toast activator under the same AUMID: drop its CLSID and the pointer to it.
-    pub fn remove_legacy_activator(&self) -> io::Result<()> {
-        let Some(id) = optional(Self::hkcu().open_subkey_with_flags(self.aumid_key(), KEY_READ | KEY_SET_VALUE))? else { return Ok(()) };
-        let Some(guid) = optional(id.get_value::<String, _>("CustomActivator"))? else { return Ok(()) };
-        if !is_guid(&guid) {
-            return Ok(());
-        }
-        let tree = ignore_missing(Self::hkcu().delete_subkey_all(self.classes(&format!(r"CLSID\{guid}"))));
-        let value = ignore_missing(id.delete_value("CustomActivator"));
-        tree.and(value)
     }
 }
 
@@ -100,7 +82,6 @@ fn integrate() {
     if let Some(exe) = exe() {
         log("register integration", Integration::new("").register(&exe));
     }
-    log("remove legacy activator", Integration::new("").remove_legacy_activator());
 }
 
 fn uninstall() {
@@ -111,7 +92,7 @@ fn uninstall() {
     log("unregister integration", Integration::new("").unregister());
 }
 
-pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ImageViewer";
+pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PicPic";
 
 /// The exe sits in the folder the NSIS setup recorded as InstallLocation (case and one trailing backslash ignored).
 fn nsis_location_matches(location: Option<&str>, exe: &Path) -> bool {
@@ -174,10 +155,8 @@ pub fn ensure_associations() {
 mod tests {
     use super::*;
 
-    const GUID: &str = "{11111111-2222-3333-4444-555555555555}";
-
     fn sandbox(name: &str) -> String {
-        let root = format!(r"SOFTWARE\Dragon Industries\Image Viewer Tests\install-{name}");
+        let root = format!(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests\install-{name}");
         let _ = Integration::hkcu().delete_subkey_all(&root);
         root
     }
@@ -193,53 +172,21 @@ mod tests {
     #[test]
     fn register_writes_protocol_and_identity() {
         let root = sandbox("register");
-        Integration::new(&root).register(Path::new(r"C:\Apps\ImageViewer.exe")).unwrap();
-        assert_eq!(read(&root, PROTOCOL, "").as_deref(), Some("URL:Image Viewer"));
+        Integration::new(&root).register(Path::new(r"C:\Apps\PicPic.exe")).unwrap();
+        assert_eq!(read(&root, PROTOCOL, "").as_deref(), Some("URL:PicPic"));
         assert_eq!(read(&root, PROTOCOL, "URL Protocol").as_deref(), Some(""));
-        assert_eq!(read(&root, r"dragon-imageviewer\shell\open\command", "").as_deref(), Some(r#""C:\Apps\ImageViewer.exe" "%1""#));
+        assert_eq!(read(&root, r"picpic\shell\open\command", "").as_deref(), Some(r#""C:\Apps\PicPic.exe" "%1""#));
         let id = format!(r"AppUserModelId\{AUMID}");
-        assert_eq!(read(&root, &id, "DisplayName").as_deref(), Some("Image Viewer"));
-        assert_eq!(read(&root, &id, "IconUri").as_deref(), Some(r"C:\Apps\ImageViewer.exe"));
+        assert_eq!(read(&root, &id, "DisplayName").as_deref(), Some("PicPic"));
+        assert_eq!(read(&root, &id, "IconUri").as_deref(), Some(r"C:\Apps\PicPic.exe"));
         let _ = Integration::hkcu().delete_subkey_all(&root);
-    }
-
-    #[test]
-    fn legacy_activator_is_removed() {
-        let root = sandbox("legacy");
-        let it = Integration::new(&root);
-        it.remove_legacy_activator().unwrap(); // missing keys are not an error
-        it.register(Path::new(r"C:\Apps\ImageViewer.exe")).unwrap();
-        let hk = Integration::hkcu();
-        let (id, _) = hk.create_subkey(it.aumid_key()).unwrap();
-        id.set_value("CustomActivator", &GUID).unwrap();
-        hk.create_subkey(it.classes(&format!(r"CLSID\{GUID}\LocalServer32"))).unwrap();
-        it.remove_legacy_activator().unwrap();
-        assert!(!exists(&root, &format!(r"CLSID\{GUID}")));
-        assert_eq!(read(&root, &format!(r"AppUserModelId\{AUMID}"), "CustomActivator"), None);
-        assert_eq!(read(&root, &format!(r"AppUserModelId\{AUMID}"), "DisplayName").as_deref(), Some("Image Viewer"));
-        let _ = hk.delete_subkey_all(&root);
-    }
-
-    #[test]
-    fn malformed_activator_deletes_nothing() {
-        let root = sandbox("malformed");
-        let it = Integration::new(&root);
-        let hk = Integration::hkcu();
-        let (id, _) = hk.create_subkey(it.aumid_key()).unwrap();
-        id.set_value("CustomActivator", &r"..\..\Software").unwrap();
-        hk.create_subkey(it.classes(&format!(r"CLSID\{GUID}"))).unwrap();
-        it.remove_legacy_activator().unwrap();
-        assert_eq!(read(&root, &format!(r"AppUserModelId\{AUMID}"), "CustomActivator").as_deref(), Some(r"..\..\Software"));
-        assert!(exists(&root, &format!(r"CLSID\{GUID}")));
-        assert!(!is_guid(&format!("{{{}}}", "g".repeat(36))));
-        let _ = hk.delete_subkey_all(&root);
     }
 
     #[test]
     fn unregister_removes_everything_it_wrote() {
         let root = sandbox("unregister");
         let it = Integration::new(&root);
-        it.register(Path::new(r"C:\Apps\ImageViewer.exe")).unwrap();
+        it.register(Path::new(r"C:\Apps\PicPic.exe")).unwrap();
         it.unregister().unwrap();
         assert!(!exists(&root, PROTOCOL));
         assert!(!exists(&root, &format!(r"AppUserModelId\{AUMID}")));
@@ -256,11 +203,11 @@ mod tests {
 
     #[test]
     fn nsis_location_matching() {
-        let exe = Path::new(r"C:\Apps\Image Viewer\ImageViewer.exe");
-        assert!(nsis_location_matches(Some(r"C:\Apps\Image Viewer"), exe));
-        assert!(nsis_location_matches(Some(r"c:\apps\image viewer\"), exe));
-        assert!(!nsis_location_matches(Some(r"C:\Apps\Image Viewer"), Path::new(r"C:\Apps\Image Viewer\sub\ImageViewer.exe")));
-        assert!(!nsis_location_matches(Some(r"C:\Apps\Image"), exe));
+        let exe = Path::new(r"C:\Apps\PicPic\PicPic.exe");
+        assert!(nsis_location_matches(Some(r"C:\Apps\PicPic"), exe));
+        assert!(nsis_location_matches(Some(r"c:\apps\picpic\"), exe));
+        assert!(!nsis_location_matches(Some(r"C:\Apps\PicPic"), Path::new(r"C:\Apps\PicPic\sub\PicPic.exe")));
+        assert!(!nsis_location_matches(Some(r"C:\Apps\Pic"), exe));
         assert!(!nsis_location_matches(None, exe));
         assert!(!nsis_location_matches(Some(""), exe));
     }

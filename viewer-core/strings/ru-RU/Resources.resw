@@ -192,6 +192,12 @@
   <data name="TRANSFORM_CROP_VALIDATE" xml:space="preserve">
     <value>Применить</value>
   </data>
+  <data name="ABOUT_AUTHOR" xml:space="preserve">
+    <value>Автор: Mithun Wijayasiri</value>
+  </data>
+  <data name="ABOUT_BASED_ON" xml:space="preserve">
+    <value>Основано на Image Viewer от DragonOfMercy</value>
+  </data>
   <data name="ABOUT_LINK_GITHUB_REPOSITORY" xml:space="preserve">
     <value>Репозиторий на GitHub</value>
   </data>
@@ -229,7 +235,7 @@
     <value>Поиск обновлений...</value>
   </data>
   <data name="ABOUT_UPDATE_INFO_UPDATE_LATEST" xml:space="preserve">
-    <value>Image Viewer обновлён до актуальной версии.</value>
+    <value>PicPic обновлён до актуальной версии.</value>
   </data>
   <data name="ABOUT_UPDATE_INFO_UPDATE_AVAILABLE" xml:space="preserve">
     <value>Доступно обновление.</value>

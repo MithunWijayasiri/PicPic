@@ -7,7 +7,7 @@ use winreg::RegKey;
 use winreg::enums::*;
 
 // A path with a space, so the quoting of the shell command is actually exercised.
-const EXE: &str = r"C:\Program Files\Image Viewer\ImageViewer.exe";
+const EXE: &str = r"C:\Program Files\PicPic\PicPic.exe";
 
 fn build_plan() -> FileAssociationPlan {
     FileAssociationPlan::new(EXE, &SUPPORTED_FILE_TYPES)
@@ -15,7 +15,7 @@ fn build_plan() -> FileAssociationPlan {
 
 #[test]
 fn prog_id_for_prefixes_the_lower_cased_extension() {
-    for (extension, expected) in [(".jpg", "ImageViewer.jpg"), (".webp", "ImageViewer.webp"), (".PNG", "ImageViewer.png")] {
+    for (extension, expected) in [(".jpg", "PicPic.jpg"), (".webp", "PicPic.webp"), (".PNG", "PicPic.png")] {
         assert_eq!(prog_id_for(extension), expected);
     }
 }
@@ -75,7 +75,7 @@ fn label_for_has_a_real_label_for_every_supported_extension() {
 
 #[test]
 fn application_key_path_uses_the_executable_file_name() {
-    assert_eq!(build_plan().application_key_path(), r"Software\Classes\Applications\ImageViewer.exe");
+    assert_eq!(build_plan().application_key_path(), r"Software\Classes\Applications\PicPic.exe");
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn entries_to_write_declares_the_application_block_and_every_supported_type() {
     let entries = plan.entries_to_write();
     let app = plan.application_key_path();
 
-    assert!(entries.iter().any(|e| e.key_path == app && e.value_name.as_deref() == Some("FriendlyAppName") && e.value == "Image Viewer"));
+    assert!(entries.iter().any(|e| e.key_path == app && e.value_name.as_deref() == Some("FriendlyAppName") && e.value == "PicPic"));
     assert!(entries.iter().any(|e| e.key_path == format!(r"{app}\shell\open\command") && e.value_name.is_none() && e.value == plan.expected_command()));
     for extension in SUPPORTED_FILE_TYPES {
         assert!(entries.iter().any(|e| e.key_path == format!(r"{app}\SupportedTypes") && e.value_name.as_deref() == Some(extension) && e.value.is_empty()));
@@ -95,14 +95,14 @@ fn entries_to_write_declares_the_application_block_and_every_supported_type() {
 fn command_matches_current_exe_ignores_case_and_rejects_another_exe() {
     let plan = build_plan();
     assert!(plan.command_matches_current_exe(&plan.expected_command().to_uppercase()));
-    assert!(!plan.command_matches_current_exe(r#""C:\Other\ImageViewer.exe" "%1""#));
+    assert!(!plan.command_matches_current_exe(r#""C:\Other\PicPic.exe" "%1""#));
     assert!(!plan.command_matches_current_exe(""));
 }
 
 #[test]
 fn stamp_changes_with_the_executable_path() {
     let installed = build_plan();
-    let moved = FileAssociationPlan::new(r"D:\Portable\ImageViewer.exe", &SUPPORTED_FILE_TYPES);
+    let moved = FileAssociationPlan::new(r"D:\Portable\PicPic.exe", &SUPPORTED_FILE_TYPES);
     assert_ne!(installed.stamp(), moved.stamp());
     assert!(installed.stamp().contains(EXE));
 }
@@ -132,7 +132,7 @@ impl Sandbox {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         Self {
-            root: format!(r"Software\Dragon Industries\Image Viewer Tests\assoc-{}-{}-{}", std::process::id(), nanos, NEXT.fetch_add(1, Ordering::Relaxed)),
+            root: format!(r"Software\Mithun Wijayasiri\PicPic Tests\assoc-{}-{}-{}", std::process::id(), nanos, NEXT.fetch_add(1, Ordering::Relaxed)),
         }
     }
 
@@ -214,7 +214,7 @@ fn unregister_keeps_an_application_key_owned_by_another_exe() {
     let sb = Sandbox::new();
     let plan = build_plan();
     let (cmd, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(format!(r"{}\{}\shell\open\command", sb.root, plan.application_key_path())).unwrap();
-    cmd.set_value("", &r#""C:\Other\ImageViewer.exe" "%1""#).unwrap();
+    cmd.set_value("", &r#""C:\Other\PicPic.exe" "%1""#).unwrap();
 
     sb.service().unregister(&plan).unwrap();
 
@@ -234,7 +234,7 @@ fn png_default_after_unregister(default: &str) -> Option<String> {
 
 #[test]
 fn unregister_clears_an_extension_default_that_names_our_prog_id() {
-    assert_eq!(png_default_after_unregister("IMAGEVIEWER.PNG"), None);
+    assert_eq!(png_default_after_unregister("PICPIC.PNG"), None);
 }
 
 #[test]

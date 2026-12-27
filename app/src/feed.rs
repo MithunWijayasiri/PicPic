@@ -5,7 +5,8 @@ use base64::engine::general_purpose::STANDARD;
 use minisign_verify::{PublicKey, Signature};
 use serde_json::Value;
 
-pub const FEED_URL: &str = "https://github.com/dragonofmercy/image-viewer/releases/latest/download/latest.json";
+pub const FEED_URL: &str = "https://github.com/MithunWijayasiri/PicPic/releases/latest/download/latest.json";
+// Upstream's key, so no PicPic setup verifies with it yet. Replace it with PicPic's own before the first release.
 pub const PUBLIC_KEY: &str = "RWS7RFNDIewf06zOgL84muzNPa43DPBEjEzJXuT8BcE1V3n73poduxa5";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,27 +63,32 @@ pub fn verify(data: &[u8], signature_b64: &str, public_key: &str, setup: &str) -
 }
 
 pub fn setup_name(version: &str) -> String {
-    format!("ImageViewer-{version}-setup.exe")
+    format!("PicPic-{version}-setup.exe")
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
 
-    // Throwaway Ed25519 key pair (secret key kept outside the repo, under C:\Temp\ImageViewer\test-key).
-    pub(crate) const TEST_PUBLIC_KEY: &str = "RWRpHYsFAHGhIGy4corFQDdc8GJSczxWU1IFpM/O4lp2r3xH5+OKt6/j";
-    pub(crate) const TEST_PAYLOAD: &[u8] = b"image viewer test payload";
-    pub(crate) const TEST_SETUP: &str = "ImageViewer-99.0.0-setup.exe";
-    /// Its trusted comment names `TEST_SETUP`.
-    pub(crate) const TEST_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIG1pbmlzaWduIHNlY3JldCBrZXkNClJVUnBIWXNGQUhHaElIb0lKMDQ4RnNiSjgrTVd4WkNNRG13b2htbEN5K2tYaXpNSkh2bGNpOVRMS2VBTnk2TFF2cjUvdks0K3gyMFIwVlhxZC9wNFpTazg0d2QyQk11UEJBUT0NCnRydXN0ZWQgY29tbWVudDogZmlsZTpJbWFnZVZpZXdlci05OS4wLjAtc2V0dXAuZXhlDQpRM05DQ3l3Zk5tQlJjZWtaSEFxbjZFL2I2TEE2T004T2FCdlZ2WUd3REV0NXh4ZndSUzFRYVlIWWc1U1hMS0R0Z0trLyt1UXQyTlBCQ0xZNjRpbDNCdz09DQo=";
+    // Throwaway minisign 2 (SLH-DSA) keys: their secret keys were deleted after signing and are not in the repo.
+    pub(crate) const TEST_PUBLIC_KEY: &str = "U0zmwbk8UyP8I7T5n9AMSVYkI/rPUTMslqWRqC/aDxabuYWDKud1A7ev";
+    /// Another key of the same type, which did not sign anything.
+    const OTHER_PUBLIC_KEY: &str = "U0y5W9Ky/UCsbodVKiudwkglKZjrsekjZrrqEqe08v2FzR+QivV2b2+4";
+    pub(crate) const TEST_PAYLOAD: &[u8] = b"picpic test payload";
+    pub(crate) const TEST_SETUP: &str = "PicPic-99.0.0-setup.exe";
+
+    /// The `.sig` file of `TEST_PAYLOAD` as `latest.json` carries it. Its trusted comment names `TEST_SETUP`.
+    pub(crate) fn test_signature() -> String {
+        STANDARD.encode(include_str!("testdata/PicPic-99.0.0-setup.exe.minisig2"))
+    }
 
     #[test]
     fn parses_full_entry() {
-        let json = r#"{"version":"2.7.0","notes":"x","platforms":{"windows-x86_64":{"url":"https://example.com/ImageViewer-2.7.0-setup.exe","signature":"c2ln"}}}"#;
+        let json = r#"{"version":"2.7.0","notes":"x","platforms":{"windows-x86_64":{"url":"https://example.com/PicPic-2.7.0-setup.exe","signature":"c2ln"}}}"#;
         let expected = Latest {
             version: "2.7.0".into(),
             download: Some(Download {
-                url: "https://example.com/ImageViewer-2.7.0-setup.exe".into(),
+                url: "https://example.com/PicPic-2.7.0-setup.exe".into(),
                 signature: "c2ln".into(),
             }),
         };
@@ -112,23 +118,26 @@ pub(crate) mod tests {
 
     #[test]
     fn verifies_signature() {
-        assert_eq!(verify(TEST_PAYLOAD, TEST_SIGNATURE, TEST_PUBLIC_KEY, TEST_SETUP), Ok(()));
+        let signature = test_signature();
+        assert_eq!(verify(TEST_PAYLOAD, &signature, TEST_PUBLIC_KEY, TEST_SETUP), Ok(()));
         let mut tampered = TEST_PAYLOAD.to_vec();
         tampered[0] ^= 1;
-        assert!(verify(&tampered, TEST_SIGNATURE, TEST_PUBLIC_KEY, TEST_SETUP).is_err());
+        assert!(verify(&tampered, &signature, TEST_PUBLIC_KEY, TEST_SETUP).is_err());
         assert!(verify(TEST_PAYLOAD, "not base64!", TEST_PUBLIC_KEY, TEST_SETUP).is_err());
-        assert!(verify(TEST_PAYLOAD, TEST_SIGNATURE, PUBLIC_KEY, TEST_SETUP).is_err());
+        assert!(verify(TEST_PAYLOAD, &signature, OTHER_PUBLIC_KEY, TEST_SETUP).is_err());
+        assert!(verify(TEST_PAYLOAD, &signature, PUBLIC_KEY, TEST_SETUP).is_err());
     }
 
     #[test]
     fn refuses_the_signature_of_another_setup() {
-        for name in ["ImageViewer-99.0.1-setup.exe", "ImageViewer-9.0.0-setup.exe", "setup.exe", ""] {
-            assert!(verify(TEST_PAYLOAD, TEST_SIGNATURE, TEST_PUBLIC_KEY, name).is_err(), "{name:?}");
+        let signature = test_signature();
+        for name in ["PicPic-99.0.1-setup.exe", "PicPic-9.0.0-setup.exe", "setup.exe", ""] {
+            assert!(verify(TEST_PAYLOAD, &signature, TEST_PUBLIC_KEY, name).is_err(), "{name:?}");
         }
     }
 
     #[test]
     fn names_setup() {
-        assert_eq!(setup_name("2.7.0"), "ImageViewer-2.7.0-setup.exe");
+        assert_eq!(setup_name("2.7.0"), "PicPic-2.7.0-setup.exe");
     }
 }

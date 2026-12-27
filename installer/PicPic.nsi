@@ -1,5 +1,5 @@
-; Per-user setup for Image Viewer.
-; makensis /DVERSION=<x.y.z> /DSRCDIR=<folder with exe and dlls> /DOUTFILE=<path> installer\ImageViewer.nsi
+; Per-user setup for PicPic.
+; makensis /DVERSION=<x.y.z> /DSRCDIR=<folder with exe and dlls> /DOUTFILE=<path> installer\PicPic.nsi
 
 !ifndef VERSION | SRCDIR | OUTFILE
   !error "Define VERSION, SRCDIR and OUTFILE"
@@ -11,31 +11,30 @@ RequestExecutionLevel user
 ; A file that cannot be written fails the setup instead of being skipped into a mixed install.
 AllowSkipFiles off
 
-!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ImageViewer"
-!define VELOPACK_UPDATE "$LOCALAPPDATA\Dragon.ImageViewer\Update.exe"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PicPic"
 
-Name "Image Viewer"
+Name "PicPic"
 OutFile "${OUTFILE}"
-InstallDir "$LOCALAPPDATA\Programs\Image Viewer"
+InstallDir "$LOCALAPPDATA\Programs\PicPic"
 
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "Image Viewer"
-VIAddVersionKey "CompanyName" "DragonOfMercy"
-VIAddVersionKey "FileDescription" "Image Viewer Setup"
+VIAddVersionKey "ProductName" "PicPic"
+VIAddVersionKey "CompanyName" "Mithun Wijayasiri"
+VIAddVersionKey "FileDescription" "PicPic Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "DragonOfMercy"
+VIAddVersionKey "LegalCopyright" "Copyright (c) 2022 Dragon, 2026 Mithun Wijayasiri"
 
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
 
 ; makensis runs from the script folder, so this path is relative to it (${__FILEDIR__} breaks on a relative script path).
-!define MUI_ICON "..\app\assets\ImageViewer.ico"
-!define MUI_UNICON "..\app\assets\ImageViewer.ico"
+!define MUI_ICON "..\app\assets\PicPic.ico"
+!define MUI_UNICON "..\app\assets\PicPic.ico"
 
-!define MUI_FINISHPAGE_RUN "$INSTDIR\ImageViewer.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Launch Image Viewer"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\PicPic.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Launch PicPic"
 
 ; No directory page: the folder is always the default one, so updates and the app's install check find it.
 !insertmacro MUI_PAGE_INSTFILES
@@ -66,35 +65,30 @@ Function .onInit
 FunctionEnd
 
 Section "Install"
-  ; A Velopack copy (2.x up to 2.6) is removed first; its exit code does not matter.
-  ${If} ${FileExists} "${VELOPACK_UPDATE}"
-    ExecWait '"${VELOPACK_UPDATE}" uninstall --silent'
-  ${EndIf}
-
   ; The app is not single-instance: another window still locks the exe and dlls, so check before replacing anything.
-  ${If} ${FileExists} "$INSTDIR\ImageViewer.exe"
+  ${If} ${FileExists} "$INSTDIR\PicPic.exe"
     retry:
     ClearErrors
-    FileOpen $0 "$INSTDIR\ImageViewer.exe" a
+    FileOpen $0 "$INSTDIR\PicPic.exe" a
     ${If} ${Errors}
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Close Image Viewer and click Retry." /SD IDCANCEL IDRETRY retry
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Close PicPic and click Retry." /SD IDCANCEL IDRETRY retry
       Abort
     ${EndIf}
     FileClose $0
   ${EndIf}
 
   SetOutPath "$INSTDIR"
-  File "${SRCDIR}\ImageViewer.exe"
+  File "${SRCDIR}\PicPic.exe"
   File "${SRCDIR}\*.dll"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
-  CreateShortcut "$SMPROGRAMS\Image Viewer.lnk" "$INSTDIR\ImageViewer.exe"
+  CreateShortcut "$SMPROGRAMS\PicPic.lnk" "$INSTDIR\PicPic.exe"
 
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Image Viewer"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "PicPic"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "DragonOfMercy"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\ImageViewer.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Mithun Wijayasiri"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\PicPic.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" "$\"$INSTDIR\Uninstall.exe$\" /S"
@@ -102,29 +96,29 @@ Section "Install"
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
 
-  ExecWait '"$INSTDIR\ImageViewer.exe" --register'
+  ExecWait '"$INSTDIR\PicPic.exe" --register'
 
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/RELAUNCH" $R1
   ${IfNot} ${Errors}
-    Exec '"$INSTDIR\ImageViewer.exe"'
+    Exec '"$INSTDIR\PicPic.exe"'
   ${EndIf}
 SectionEnd
 
 Section "Uninstall"
-  ExecWait '"$INSTDIR\ImageViewer.exe" --unregister'
+  ExecWait '"$INSTDIR\PicPic.exe" --unregister'
 
-  Delete "$SMPROGRAMS\Image Viewer.lnk"
-  Delete "$INSTDIR\ImageViewer.exe"
+  Delete "$SMPROGRAMS\PicPic.lnk"
+  Delete "$INSTDIR\PicPic.exe"
   Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 
   ; Only the app's own update cache, and its parent if that leaves it empty.
-  RMDir /r "$LOCALAPPDATA\Image Viewer\updates"
-  RMDir "$LOCALAPPDATA\Image Viewer"
+  RMDir /r "$LOCALAPPDATA\PicPic\updates"
+  RMDir "$LOCALAPPDATA\PicPic"
 
-  ; Settings under Software\Dragon Industries are kept on purpose.
+  ; Settings under Software\Mithun Wijayasiri\PicPic are kept on purpose.
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd
