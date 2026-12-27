@@ -407,10 +407,13 @@ export component MainWindow inherits Window {
                 label: Tr.t(nav.key);
                 shortcut: nav.shortcut;
                 clicked => {
-                    if nav.left {
-                        Commands.previous();
-                    } else {
-                        Commands.next();
+                    // A button that is fading out still takes clicks.
+                    if AppState.navigate {
+                        if nav.left {
+                            Commands.previous();
+                        } else {
+                            Commands.next();
+                        }
                     }
                 }
                 back => {
