@@ -185,7 +185,34 @@ impl App {
     #[track_caller]
     pub fn open_menu(&self, key: &str) {
         self.click("FOOTER_TOOLBAR_MENU");
+        std::thread::sleep(Duration::from_secs(3));
+        if self.find("Text", &self.string(key)).is_none() {
+            self.diagnose("after the click");
+        }
         self.wait_string(key);
+    }
+
+    /// TEMPORARY: what the app shows, for a failure that only CI has.
+    fn diagnose(&self, when: &str) {
+        let window = self.try_call("get_window_properties", json!({ "windowHandle": self.window }));
+        eprintln!("DIAG {when}: window {window:?}");
+        let mut client = RECT::default();
+        if let Some(hwnd) = self.hwnd() {
+            let _ = unsafe { GetClientRect(hwnd, &mut client) };
+            eprintln!("DIAG client {}x{}, dpi {}", client.right, client.bottom, unsafe { GetDpiForWindow(hwnd) });
+        }
+        for role in ["Text", "Button"] {
+            let query = json!([{ "matchElementAccessibleRole": role }]);
+            let found = self.try_call("query_element_descendants", json!({ "elementHandle": self.root, "queryStack": query, "findAll": true }));
+            let Ok(found) = found else {
+                eprintln!("DIAG {role}: {found:?}");
+                continue;
+            };
+            for element in found["elementHandles"].as_array().into_iter().flatten() {
+                let p = self.try_call("get_element_properties", json!({ "elementHandle": element })).unwrap_or_default();
+                eprintln!("DIAG {role} {} at {} size {}", p["accessibleLabel"], p["absolutePosition"], p["size"]);
+            }
+        }
     }
 
     /// Clicks the entry of the open menu named by a string key; does nothing while it is not there.
