@@ -11,7 +11,7 @@ Guide to what the code does not show. Look up dependencies and structure in the 
 - `native/`: runtime DLLs, copied next to the binaries by `viewer-core/build.rs`. Versions and hashes in `native/README.md`.
 - `patches/`: patched crates. Slint upgrade → re-apply the change per `patches/README.md`, or cargo drops it with only a warning.
 - `installer/`: NSIS setup, per-user.
-- `THIRD-PARTY-NOTICES.txt`: ships with the binaries. By hand down to its `generated` line, below it written by `licenses/generate.ps1`. `Cargo.lock` changed → run the script (PowerShell 7 and `cargo-about`, version in the script), also on Dependabot PRs.
+- `THIRD-PARTY-NOTICES.txt`: ships with the binaries. By hand down to its `generated` line, below it written by `licenses/generate.ps1`. `Cargo.lock` changed → run the script (PowerShell 7.4 or later and `cargo-about`, version in the script), also on Dependabot PRs.
 
 ## Build and test
 

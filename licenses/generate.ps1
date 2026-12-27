@@ -1,4 +1,4 @@
-#Requires -Version 7.2
+#Requires -Version 7.4
 # Rewrites the part of THIRD-PARTY-NOTICES.txt below its "generated" line from Cargo.lock. CI fails when the result
 # differs from the committed file. The text above that line is written by hand.
 #   cargo install cargo-about --locked --version 0.9.3
