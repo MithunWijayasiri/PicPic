@@ -1,0 +1,17 @@
+[files]
+extend-exclude = ["patches/", "viewer-core/strings/*", "!viewer-core/strings/en-US"]
+
+[default]
+# Win32 constants: FO_DELETE, FOF_SILENT, TME_LEAVE
+extend-ignore-identifiers-re = ["^(FOF?|TME)_[A-Z]+$"]
+
+[default.extend-words]
+alph = "alph" # WebP chunk
+iy = "iy"
+mis = "mis" # mis-tag
+numer = "numer"
+tme = "tme"
+unparseable = "unparseable"
+
+[default.extend-identifiers]
+UpdateButtonsAccessiblity = "UpdateButtonsAccessiblity" # name in 1.x

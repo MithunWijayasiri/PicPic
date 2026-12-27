@@ -36,6 +36,7 @@ fn exe() -> Option<PathBuf> {
 }
 
 /// `{` + 36 hex digits and dashes + `}`, so the value can never walk out of the CLSID key.
+#[allow(clippy::string_slice)] // the braces checked first are one byte each
 fn is_guid(s: &str) -> bool {
     s.len() == 38 && s.starts_with('{') && s.ends_with('}') && s[1..37].chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }

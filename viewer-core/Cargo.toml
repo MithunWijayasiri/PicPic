@@ -2,6 +2,7 @@
 name = "viewer-core"
 edition.workspace = true
 version.workspace = true
+publish = false
 
 [dependencies]
 chrono = "0.4.45"
@@ -15,3 +16,6 @@ tempfile = "3.27.0"
 webp = "0.3.1"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Shell"] }
 winreg = "0.56.0"
+
+[lints]
+workspace = true
