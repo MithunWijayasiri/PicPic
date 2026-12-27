@@ -139,6 +139,15 @@ fn load_svg_keeps_straight_alpha() {
 }
 
 #[test]
+fn load_svg_draws_text_with_the_system_fonts() {
+    let dir = fixture_dir();
+    // Nothing but text: without a font the picture stays fully transparent.
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><text x="4" y="48" font-size="48">Ag</text></svg>"#;
+    let pic = picture::load_path(&write_bytes(&dir, "t.svg", svg)).unwrap();
+    assert!(pic.current().pixels().any(|p| p.0[3] == 255));
+}
+
+#[test]
 fn load_invalid_svg_is_error() {
     let dir = fixture_dir();
     assert!(matches!(picture::load_path(&write_bytes(&dir, "a.svg", b"not xml at all")), Err(LoadError::Decode(_))));

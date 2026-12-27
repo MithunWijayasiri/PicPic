@@ -10,7 +10,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 jxl-oxide = { version = "0.12.6", features = ["moxcms"] }
 kamadak-exif = "0.6.2"
 libloading = "0.9.1"
-resvg = "0.50.0"
+resvg = "0.51.0"
 roxmltree = "0.21.2"
 tempfile = "3.27.0"
 webp = "0.3.1"

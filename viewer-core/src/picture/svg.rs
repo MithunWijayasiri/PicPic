@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, LazyLock};
 
 use image::RgbaImage;
 use resvg::{tiny_skia, usvg};
@@ -8,15 +8,10 @@ use super::LoadError;
 
 const SVG_BASE_RASTER_SIZE: f32 = 1024.0;
 
-fn system_fonts() -> Arc<usvg::fontdb::Database> {
-    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut db = usvg::fontdb::Database::new();
-            db.load_system_fonts();
-            Arc::new(db)
-        })
-        .clone()
+/// The system fonts, loaded once when SVG text first needs them and shared by all SVGs.
+fn system_fonts() -> &'static usvg::FontdbResolver {
+    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(usvg::FontdbResolver::system);
+    &FONTS
 }
 
 /// A parsed SVG that can be re-rendered at any scale. `display` is the size in SVG units, rounded to whole pixels.
@@ -54,10 +49,10 @@ pub(crate) fn load_svg(path: &Path) -> Result<(RgbaImage, VectorSource), LoadErr
     let data = std::fs::read(path)?;
     let options = usvg::Options {
         resources_dir: path.parent().map(Path::to_path_buf),
-        fontdb: system_fonts(),
         ..Default::default()
     };
-    let tree = usvg::Tree::from_data(&data, &options).map_err(|e| LoadError::Decode(e.to_string()))?;
+    let resolvers = usvg::Resolvers { font: system_fonts(), ..Default::default() };
+    let tree = usvg::Tree::from_data(&data, &options, &resolvers).map_err(|e| LoadError::Decode(e.to_string()))?;
 
     let size = tree.size();
     let (w, h) = (size.width(), size.height());
