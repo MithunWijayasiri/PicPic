@@ -146,6 +146,7 @@ mod tests {
         assert_eq!(resolve("a.png", ".jpg"), (dir.join("a.png"), ".png".into(), false));
         assert_eq!(resolve("a", ".jpg"), (dir.join("a.jpg"), ".jpg".into(), true));
         assert_eq!(resolve("a.JPEG", ".png"), (dir.join("a.JPEG"), ".jpg".into(), false));
+        assert_eq!(resolve("name.jfif", ".png"), (dir.join("name.jfif"), ".jpg".into(), false));
         assert_eq!(resolve("scan.TIF", ".png"), (dir.join("scan.TIF"), ".tiff".into(), false));
         assert_eq!(resolve("a.txt", ".webp"), (dir.join("a.txt.webp"), ".webp".into(), true));
         assert_eq!(resolve("photo.2024", ".png"), (dir.join("photo.2024.png"), ".png".into(), true));

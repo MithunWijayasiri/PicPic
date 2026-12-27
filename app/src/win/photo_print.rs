@@ -107,6 +107,7 @@ mod tests {
     fn wizard_formats() {
         assert!(prints_as_is(Path::new(r"C:\a\photo.JPG")));
         assert!(prints_as_is(Path::new("b.tiff")));
+        assert!(prints_as_is(Path::new("e.JFIF")));
         assert!(!prints_as_is(Path::new("c.heic")));
         assert!(!prints_as_is(Path::new("d.svg")));
         assert!(!prints_as_is(Path::new("noext")));

@@ -11,7 +11,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 
 ## Features
 
-- Opens JPEG, PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC files, with no codecs to install.
+- Opens JPEG (including `.jfif`), PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC files, with no codecs to install.
 - Steps through the images of a folder in natural order, loading the next one in advance.
 - Zooms from 10% to 1000%, fits to the window or shows the actual size, pans by dragging and goes fullscreen.
 - Plays animated GIF and WebP, and lets you pick each size stored in an ICO file.

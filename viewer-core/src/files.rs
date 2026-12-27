@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 
-pub const SUPPORTED_FILE_TYPES: [&str; 15] = [".jpg", ".jpeg", ".bmp", ".png", ".gif", ".tif", ".tiff", ".tga", ".ico", ".webp", ".svg", ".jxl", ".avif", ".heic", ".heif"];
+pub const SUPPORTED_FILE_TYPES: [&str; 16] = [".jpg", ".jpeg", ".jfif", ".bmp", ".png", ".gif", ".tif", ".tiff", ".tga", ".ico", ".webp", ".svg", ".jxl", ".avif", ".heic", ".heif"];
 pub const SAVE_FILE_TYPES: [&str; 8] = [".jpg", ".png", ".webp", ".bmp", ".gif", ".tiff", ".tga", ".jxl"];
 
 /// Lower-case extension with its leading dot, or None when the path has none.
@@ -14,10 +14,10 @@ pub fn is_supported(path: &Path) -> bool {
     extension_of(path).is_some_and(|e| SUPPORTED_FILE_TYPES.contains(&e.as_str()))
 }
 
-/// Canonical save type: lower-case, jpeg -> jpg, tif -> tiff.
+/// Canonical save type: lower-case, jpeg and jfif -> jpg, tif -> tiff.
 pub fn normalize_extension(ext: &str) -> String {
     match ext.to_ascii_lowercase().as_str() {
-        ".jpeg" => ".jpg".to_string(),
+        ".jpeg" | ".jfif" => ".jpg".to_string(),
         ".tif" => ".tiff".to_string(),
         other => other.to_string(),
     }
@@ -43,6 +43,8 @@ mod tests {
             (".JPG", ".jpg"),
             (".jpeg", ".jpg"),
             (".JPEG", ".jpg"),
+            (".jfif", ".jpg"),
+            (".JFIF", ".jpg"),
             (".tif", ".tiff"),
             (".TIF", ".tiff"),
             (".tiff", ".tiff"),
@@ -57,6 +59,8 @@ mod tests {
     #[test]
     fn is_supported_checks_extension_case_insensitively() {
         assert!(is_supported(Path::new("a.JPG")));
+        assert!(is_supported(Path::new("a.jfif")));
+        assert!(is_supported(Path::new("a.JFIF")));
         assert!(!is_supported(Path::new("a.txt")));
         assert!(!is_supported(Path::new("noext")));
     }

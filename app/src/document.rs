@@ -619,6 +619,7 @@ mod tests {
         assert_eq!(save_route(true, Some(&dir.join("a.ico"))), Route::SaveAs);
         assert_eq!(save_route(true, Some(&dir.join("noext"))), Route::SaveAs);
         assert_eq!(save_route(true, Some(&dir.join("photo.JPEG"))), Route::Direct(".jpg".into()));
+        assert_eq!(save_route(true, Some(&dir.join("photo.JFIF"))), Route::Direct(".jpg".into()));
         assert_eq!(save_route(true, Some(&dir.join("scan.TIF"))), Route::Direct(".tiff".into()));
         assert_eq!(save_route(true, Some(&dir.join("Été \u{5199}.webp"))), Route::Direct(".webp".into()));
     }
