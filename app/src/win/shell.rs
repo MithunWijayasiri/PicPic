@@ -15,7 +15,7 @@ fn launch(file: &HSTRING, params: PCWSTR, dir: PCWSTR) -> bool {
 
 fn open(target: &HSTRING) {
     if !launch(target, PCWSTR::null(), PCWSTR::null()) {
-        eprintln!("cannot open {target}");
+        eprintln!("cannot open {}", target.display());
     }
 }
 
