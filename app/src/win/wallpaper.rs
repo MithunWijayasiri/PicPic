@@ -2,6 +2,7 @@
 //! Every call asks Explorer and can take a while: use it from a worker thread.
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -26,6 +27,21 @@ fn folder() -> Result<PathBuf> {
     Ok(PathBuf::from(local).join("PicPic").join("wallpaper"))
 }
 
+/// One change at a time over all PicPic windows: each is its own process, and would remember or delete what another is working
+/// on. Held until the file is dropped; Windows releases it when a process dies.
+fn lock(folder: &Path) -> Result<File> {
+    let path = folder.with_extension("lock");
+    let open = || {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let file = File::options().create(true).append(true).open(&path)?;
+        file.lock()?;
+        Ok(file)
+    };
+    open().map_err(|e: std::io::Error| format!("cannot lock {}: {e}", path.display()))
+}
+
 fn remember(value: &str) -> Result<()> {
     Settings::app().set_wallpaper_previous(value).map_err(|e| e.to_string())
 }
@@ -33,14 +49,19 @@ fn remember(value: &str) -> Result<()> {
 /// Puts `pixels` on the desktop, see `wallpaper::set`.
 pub fn set(pixels: &RgbaImage, icc: Option<&[u8]>, position: Position) -> Result<()> {
     let desktop = open()?;
+    let folder = folder()?;
+    // Before the settings and the desktop are read.
+    let _lock = lock(&folder)?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0));
-    wallpaper::set(desktop.as_ref(), &folder()?, position, now, |color| wallpaper::png(pixels, icc, color), &Settings::app().wallpaper_previous(), remember)
+    wallpaper::set(desktop.as_ref(), &folder, position, now, |color| wallpaper::png(pixels, icc, color), &Settings::app().wallpaper_previous(), remember)
 }
 
 /// Puts the remembered wallpaper back, see `wallpaper::restore`.
 pub fn restore() -> Result<Restored> {
     let desktop = open()?;
-    wallpaper::restore(desktop.as_ref(), &folder()?, &Settings::app().wallpaper_previous(), remember)
+    let folder = folder()?;
+    let _lock = lock(&folder)?;
+    wallpaper::restore(desktop.as_ref(), &folder, &Settings::app().wallpaper_previous(), remember)
 }
 
 fn open() -> Result<Box<dyn Desktop>> {
@@ -204,8 +225,14 @@ impl Desktop for Shell {
             unsafe { self.wallpaper.GetSlideshowOptions(&mut options, &mut tick_ms) }.map_err(text)?;
             Ok(Slideshow { items, options: options.0, tick_ms })
         };
-        // A slideshow that cannot be read is not worth refusing the change: its current picture is remembered instead.
-        Ok(read().map_err(|e| eprintln!("cannot read the wallpaper slideshow: {e}")).ok().filter(|s| !s.items.is_empty()))
+        match read() {
+            Ok(slideshow) => Ok(Some(slideshow).filter(|s| !s.items.is_empty())),
+            // Not worth refusing the change. Kept without items, so that Restore says it did not come back.
+            Err(e) => {
+                eprintln!("cannot read the wallpaper slideshow: {e}");
+                Ok(Some(Slideshow { items: Vec::new(), options: 0, tick_ms: 0 }))
+            }
+        }
     }
 
     fn start_slideshow(&self, slideshow: &Slideshow) -> Result<()> {

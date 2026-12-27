@@ -298,6 +298,6 @@
     <value>抱歉，无法还原之前的壁纸</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>之前壁纸的部分文件已不存在，因此无法完全还原</value>
+    <value>无法完全还原之前的壁纸</value>
   </data>
 </root>

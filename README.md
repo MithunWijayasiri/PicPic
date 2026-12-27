@@ -22,7 +22,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 - Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
 - Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
 - Stays above other windows when you turn on **Always on top**.
-- Sets the picture as shown, edits included, as your desktop wallpaper (centered, tiled or stretched), and restores the wallpaper you had before.
+- Sets the picture as shown, edits included, as your desktop wallpaper (centered, tiled or stretched), and restores the wallpaper you had before (Windows Spotlight itself cannot be switched back on).
 - Has light and dark themes and an optional checkerboard behind transparent images.
 - Speaks English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese.
 - Adds itself to the Windows **Open with** menu without changing your default apps.

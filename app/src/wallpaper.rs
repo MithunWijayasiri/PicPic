@@ -2,9 +2,10 @@
 //! The desktop is behind `Desktop` (`win/wallpaper.rs`), so every rule runs against a fake one in tests.
 //!
 //! The wallpaper folder holds our own copies only: `picpic-<time>.png`, what we put on the desktop, and `previous-<time>-<n>.<ext>`,
-//! what was there before. Names are never reused, so a change never overwrites the file Restore needs.
+//! what was there before. Names carry the time and a file that is there is never overwritten, so a change cannot replace what Restore needs.
 
 use std::collections::HashSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -34,7 +35,7 @@ pub struct Monitor {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Slideshow {
-    /// Shell parsing names: one folder, or files of one folder.
+    /// Shell parsing names: one folder, or files of one folder. None at all for a slideshow that runs but could not be read.
     pub items: Vec<String>,
     pub options: i32,
     pub tick_ms: u32,
@@ -86,13 +87,15 @@ struct Kept {
 }
 
 impl Kept {
-    /// The file to show again: the original while it is as it was, else our copy, else whatever the original holds now.
-    fn source(&self, folder: &Path) -> Option<PathBuf> {
+    /// The file to show again, and whether it surely holds the same picture: the original while it is as it was, else our copy,
+    /// else whatever the original holds now.
+    fn source(&self, folder: &Path) -> Option<(PathBuf, bool)> {
         let original = PathBuf::from(&self.original);
         if self.stamp.is_some() && stamp(&original) == self.stamp {
-            return Some(original);
+            return Some((original, true));
         }
-        self.copy.as_ref().map(|name| folder.join(name)).filter(|copy| copy.is_file()).or_else(|| original.is_file().then_some(original))
+        let copy = self.copy.as_ref().map(|name| folder.join(name)).filter(|copy| copy.is_file());
+        copy.map(|copy| (copy, true)).or_else(|| original.is_file().then_some((original, false)))
     }
 }
 
@@ -100,7 +103,7 @@ impl Kept {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Restored {
     All,
-    /// Files or the slideshow folder are gone: what was left is back.
+    /// Something is gone, changed or could not be read: what was left is back.
     Part,
 }
 
@@ -126,6 +129,11 @@ fn stamp(path: &Path) -> Option<(u64, u64)> {
     let meta = std::fs::metadata(path).ok()?;
     let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     Some((meta.len(), u64::try_from(modified.as_nanos()).ok()?))
+}
+
+/// Writes a file that is not there yet: a name that comes again (a clock set back) fails instead of replacing a picture.
+fn write_new(file: &Path, bytes: &[u8]) -> Result<()> {
+    std::fs::File::create_new(file).and_then(|mut f| f.write_all(bytes)).map_err(text)
 }
 
 fn lower(path: &Path) -> String {
@@ -208,7 +216,7 @@ fn copy_to(source: &Path, original: &Path, folder: &Path, stem: &str) -> Result<
         None => image::guess_format(&bytes).ok().and_then(|f| f.extensions_str().first()).unwrap_or(&"jpg").to_string(),
     };
     let name = format!("{stem}.{extension}");
-    std::fs::write(folder.join(&name), bytes).map_err(text)?;
+    write_new(&folder.join(&name), &bytes)?;
     Ok(name)
 }
 
@@ -262,22 +270,25 @@ pub fn set(desktop: &dyn Desktop, folder: &Path, position: Position, now: u64, p
         return Ok(());
     }
     std::fs::create_dir_all(folder).map_err(text)?;
+    // Whether the settings hold `previous` by now: its files must then stay.
+    let mut stored = false;
     let mut change = || {
         back_up(&mut previous, desktop, folder, now);
         let file = folder.join(format!("{OURS}{now}.png"));
-        std::fs::write(&file, &picture).map_err(text)?;
+        write_new(&file, &picture)?;
         // Before the desktop changes: a process that dies in between must not lose what was there.
         remember(&serde_json::to_string(&previous).map_err(text)?)?;
+        stored = true;
         let shown = desktop.set_position(position as i32).and_then(|()| desktop.set_picture(None, &file));
         if shown.is_err() {
             log("cannot put the wallpaper position back", desktop.set_position(previous.position));
-            log("cannot put the remembered wallpaper back", remember(remembered));
+            stored = log("cannot put the remembered wallpaper back", remember(remembered)).is_none();
         }
         shown
     };
     let result = change();
     // Also after a failure: what was written for it is of no use.
-    let keep = if result.is_ok() { Some(previous) } else { parse(remembered) };
+    let keep = if stored { Some(previous) } else { parse(remembered) };
     prune(desktop, folder, keep.as_ref());
     result
 }
@@ -289,16 +300,19 @@ fn gone(slideshow: &Slideshow) -> bool {
 
 fn put_back(desktop: &dyn Desktop, folder: &Path, previous: &Previous) -> Result<Restored> {
     let mut outcome = Restored::All;
-    if let Some(slideshow) = &previous.slideshow {
-        match desktop.set_position(previous.position).and_then(|()| desktop.start_slideshow(slideshow)) {
+    match &previous.slideshow {
+        None => {}
+        // It could not be read: the pictures that were up instead.
+        Some(slideshow) if slideshow.items.is_empty() => outcome = Restored::Part,
+        Some(slideshow) => match desktop.set_position(previous.position).and_then(|()| desktop.start_slideshow(slideshow)) {
             Ok(()) => return Ok(Restored::All),
-            // The pictures that were up instead.
+            // The same when what it shows is gone.
             Err(e) if gone(slideshow) => {
                 eprintln!("cannot restart the wallpaper slideshow: {e}");
                 outcome = Restored::Part;
             }
             Err(e) => return Err(e),
-        }
+        },
     }
     let attached: HashSet<String> = desktop.monitors()?.into_iter().filter(|m| m.attached).map(|m| m.id).collect();
     let mut pictures = Vec::new();
@@ -306,10 +320,11 @@ fn put_back(desktop: &dyn Desktop, folder: &Path, previous: &Previous) -> Result
     for shown in &previous.monitors {
         let Some(kept) = &shown.file else { continue };
         had_pictures = true;
-        match kept.source(folder) {
-            Some(file) => pictures.push((shown.monitor.as_str(), file)),
-            None => outcome = Restored::Part,
+        let source = kept.source(folder);
+        if !source.as_ref().is_some_and(|(_, same)| *same) {
+            outcome = Restored::Part;
         }
+        pictures.extend(source.map(|(file, _)| (shown.monitor.as_str(), file)));
     }
     if !had_pictures {
         desktop.set_position(previous.position)?;
@@ -698,6 +713,61 @@ mod tests {
         desktop.refuses.set(false);
         assert_eq!(world.restore(&desktop), Ok(Restored::All));
         assert_eq!(desktop.one(), own);
+    }
+
+    #[test]
+    fn a_rewritten_original_without_a_copy_is_reported() {
+        let world = World::new();
+        let own = world.file("own.jpg", "own");
+        let desktop = Fake::new(&[Some(&own)]);
+        world.set(&desktop, Position::Center, "first").unwrap();
+        std::fs::remove_file(world.folder().join("previous-1001-0.jpg")).unwrap();
+        std::fs::write(&own, "rewritten").unwrap();
+        assert_eq!(world.restore(&desktop), Ok(Restored::Part));
+        assert_eq!(desktop.one(), own);
+    }
+
+    #[test]
+    fn a_slideshow_that_could_not_be_read_is_reported() {
+        let world = World::new();
+        let current = world.file("current.jpg", "current");
+        let desktop = Fake::new(&[Some(&current)]);
+        desktop.start_slideshow(&Slideshow { items: Vec::new(), options: 0, tick_ms: 0 }).unwrap();
+        world.set(&desktop, Position::Center, "first").unwrap();
+        assert_eq!(world.restore(&desktop), Ok(Restored::Part));
+        assert_eq!(desktop.one(), current);
+    }
+
+    #[test]
+    fn the_new_memory_keeps_its_files_when_it_cannot_be_taken_back() {
+        let world = World::new();
+        let own = world.file("own.jpg", "own");
+        let desktop = Fake::new(&[Some(&own)]);
+        desktop.refuses.set(true);
+        let stored = RefCell::new(String::new());
+        // The settings take the new value, and then nothing more.
+        let remember = |value: &str| {
+            if !stored.borrow().is_empty() {
+                return Err("registry".to_string());
+            }
+            *stored.borrow_mut() = value.to_string();
+            Ok(())
+        };
+        assert!(set(&desktop, &world.folder(), Position::Center, 1, |_| Ok(b"first".to_vec()), "", remember).is_err());
+        assert!(restorable(&stored.borrow()));
+        assert_eq!(world.kept(), ["own"]);
+    }
+
+    #[test]
+    fn a_name_that_comes_again_overwrites_nothing() {
+        let world = World::new();
+        let desktop = Fake::new(&[None]);
+        world.set(&desktop, Position::Center, "first").unwrap();
+        // The clock went back to the same millisecond.
+        world.now.set(world.now.get() - 1);
+        assert!(world.set(&desktop, Position::Tile, "second").is_err());
+        assert_eq!(content(&desktop.one()), "first");
+        assert_eq!(world.kept(), ["first"]);
     }
 
     #[test]

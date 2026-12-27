@@ -8,7 +8,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use base64::Engine as _;
 use image::{Rgba, RgbaImage};
 use serde_json::{Value, json};
 use viewer_core::culture::Strings;
@@ -185,46 +184,11 @@ impl App {
     /// Opens the menu and returns once it shows the entry named by a string key.
     #[track_caller]
     pub fn open_menu(&self, key: &str) {
-        self.click("FOOTER_TOOLBAR_MENU");
+        let label = self.string("FOOTER_TOOLBAR_MENU");
+        let button = self.wait(&format!("the button {label:?}"), |app| app.find("Button", &label));
+        // Not a click: right after a resize, Windows can report that the real pointer left the window, which cancels a click under way.
+        self.call("invoke_accessibility_action", json!({ "elementHandle": button, "action": "Default_" }));
         self.wait_string(key);
-    }
-
-    /// TEMPORARY: opens the menu at several window heights and prints what happens, for a failure that only CI has.
-    pub fn diagnose_menu(&self) {
-        for (width, height) in [(None, None), (Some(1000.0), None), (Some(900.0), None), (Some(MIN_WIDTH), None), (None, Some(MIN_HEIGHT))] {
-            if width.is_some() || height.is_some() {
-                self.resize(width, height);
-            }
-            std::thread::sleep(Duration::from_millis(500));
-            for attempt in ["click", "click again", "default action"] {
-                let button = self.find("Button", &self.string("FOOTER_TOOLBAR_MENU")).expect("the menu button");
-                if attempt == "default action" {
-                    let result = self.try_call("invoke_accessibility_action", json!({ "elementHandle": button, "action": "Default_" }));
-                    eprintln!("DIAG invoke: {result:?}");
-                } else {
-                    self.click("FOOTER_TOOLBAR_MENU");
-                }
-                std::thread::sleep(Duration::from_secs(1));
-                let entry = self.find("Text", &self.string("FOOTER_TOOLBAR_MENU_FILE_OPEN"));
-                let properties = entry.as_ref().and_then(|e| self.try_call("get_element_properties", json!({ "elementHandle": e })).ok());
-                let mut client = RECT::default();
-                if let Some(hwnd) = self.hwnd() {
-                    let _ = unsafe { GetClientRect(hwnd, &mut client) };
-                }
-                eprintln!("DIAG client {}x{} {attempt}: menu open {} {:?}", client.right, client.bottom, entry.is_some(), properties.map(|p| p["absolutePosition"].clone()));
-                if let Some(image) = self.capture() {
-                    let small = image::imageops::resize(&image, image.width() / 2, image.height() / 2, image::imageops::FilterType::Triangle);
-                    let mut png = std::io::Cursor::new(Vec::new());
-                    small.write_to(&mut png, image::ImageFormat::Png).expect("encode");
-                    eprintln!("DIAGPNG {}-{} {}", client.bottom, attempt.replace(' ', "-"), base64::engine::general_purpose::STANDARD.encode(png.into_inner()));
-                }
-                if entry.is_some() {
-                    self.press(&[], ESCAPE);
-                    std::thread::sleep(Duration::from_millis(500));
-                    break;
-                }
-            }
-        }
     }
 
     /// Clicks the entry of the open menu named by a string key; does nothing while it is not there.

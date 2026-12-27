@@ -298,6 +298,6 @@
     <value>Sorry, the previous wallpaper could not be restored</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Some files of the previous wallpaper no longer exist, so it could not be fully restored</value>
+    <value>The previous wallpaper could not be fully restored</value>
   </data>
 </root>

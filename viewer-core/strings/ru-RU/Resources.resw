@@ -298,6 +298,6 @@
     <value>Не удалось восстановить прежний фон рабочего стола</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Некоторых файлов прежнего фона больше нет, поэтому он восстановлен не полностью</value>
+    <value>Не удалось полностью восстановить предыдущие обои</value>
   </data>
 </root>

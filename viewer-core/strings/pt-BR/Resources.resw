@@ -403,6 +403,6 @@
     <value>Desculpe, não foi possível restaurar o papel de parede anterior</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Alguns arquivos do papel de parede anterior não existem mais, por isso ele não pôde ser totalmente restaurado</value>
+    <value>Não foi possível restaurar totalmente o papel de parede anterior</value>
   </data>
 </root>

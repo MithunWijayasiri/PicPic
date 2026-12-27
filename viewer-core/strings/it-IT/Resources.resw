@@ -298,6 +298,6 @@
     <value>Spiacenti, impossibile ripristinare lo sfondo precedente</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Alcuni file dello sfondo precedente non esistono più, quindi non è stato possibile ripristinarlo completamente</value>
+    <value>Non è stato possibile ripristinare completamente lo sfondo precedente</value>
   </data>
 </root>

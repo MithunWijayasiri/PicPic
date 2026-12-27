@@ -298,6 +298,6 @@
     <value>Désolé, impossible de restaurer le fond d'écran précédent</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Certains fichiers du fond d'écran précédent n'existent plus, il n'a pas pu être entièrement restauré</value>
+    <value>Le fond d'écran précédent n'a pas pu être entièrement restauré</value>
   </data>
 </root>

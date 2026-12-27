@@ -298,6 +298,6 @@
     <value>Der vorherige Desktophintergrund konnte leider nicht wiederhergestellt werden</value>
   </data>
   <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Einige Dateien des vorherigen Desktophintergrunds sind nicht mehr vorhanden, er konnte nicht vollständig wiederhergestellt werden</value>
+    <value>Das vorherige Hintergrundbild konnte nicht vollständig wiederhergestellt werden</value>
   </data>
 </root>
