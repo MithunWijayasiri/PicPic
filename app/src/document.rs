@@ -164,6 +164,14 @@ impl Document {
         }
     }
 
+    /// Index of `path` in the folder list: the list's own position lags while a newly opened file's folder is not listed yet.
+    fn folder_position(&self) -> Option<usize> {
+        let (folder, path) = (self.folder.as_ref()?, self.path.as_ref()?);
+        let at = usize::try_from(folder.index).ok()?;
+        let listed = folder.files.get(at)?;
+        (listed.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase()).then_some(at)
+    }
+
     pub fn inputs(&self) -> Inputs {
         let picture = self.picture.as_ref();
         Inputs {
@@ -175,6 +183,7 @@ impl Document {
             modified: picture.is_some_and(Picture::modified),
             has_path: self.path.is_some(),
             folder_count: self.folder.as_ref().map_or(0, |f| f.files.len()),
+            folder_position: self.folder_position(),
             has_icon_sizes: picture.is_some_and(Picture::has_icon_sizes),
             vector: picture.is_some_and(|p| p.vector().is_some()),
             file_name: self.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()),

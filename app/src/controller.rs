@@ -21,7 +21,7 @@ use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver,
 use crate::file_info;
 use crate::image_host::{ImageHost, buffer_of};
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell};
-use crate::{AppState, Commands, IconSizeItem, MainWindow, frame, ui_state, window_title};
+use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, window_title};
 use windows::Win32::Foundation::HWND;
 
 thread_local! {
@@ -458,7 +458,7 @@ impl Controller {
         ui.window().set_fullscreen(on);
     }
 
-    /// The title bar, footer and icon strip hide with `AppState.fullscreen`; the image is refitted to the new view.
+    /// The title bar and icon strip hide with `AppState.fullscreen`; the image is refitted to the new view.
     fn show_fullscreen(&self, on: bool) {
         let Some(ui) = self.ui.upgrade() else { return };
         let app = ui.global::<AppState>();
@@ -1046,22 +1046,13 @@ impl Controller {
     pub fn refresh_ui(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
         let app = ui.global::<AppState>();
-        let (inputs, dimensions, error) = {
+        let (inputs, error) = {
             let doc = self.doc.borrow();
             // The save worker holds the picture: keep the state set when the save started.
             if doc.saving && doc.picture.is_none() {
                 return;
             }
-            let inputs = doc.inputs();
-            let dimensions = doc
-                .picture
-                .as_ref()
-                .map(|p| {
-                    let (w, h) = p.display_size();
-                    format!("{w}x{h}")
-                })
-                .unwrap_or_default();
-            (inputs, dimensions, doc.error.clone())
+            (doc.inputs(), doc.error.clone())
         };
         self.host.set_locked(inputs.cropping);
         ui.set_cropping(inputs.cropping);
@@ -1070,13 +1061,18 @@ impl Controller {
         app.set_transform(flags.transform);
         app.set_save_direct(flags.save_direct);
         app.set_open(flags.open);
+        app.set_paste(flags.paste);
         app.set_file_info(flags.file_info);
         app.set_edit_external(flags.edit_external);
         app.set_navigate(flags.navigate);
         app.set_icon_strip(flags.icon_strip);
-        app.set_dimensions_text(dimensions.into());
-        let prefix = ui_state::title_prefix(&inputs, &self.strings.borrow().get("SYSTEM_LOADING"), &self.strings.borrow().get("SYSTEM_PASTED_CONTENT"));
+        let strings = self.strings.borrow();
+        let prefix = ui_state::title_prefix(&inputs, &strings.get("SYSTEM_LOADING"), &strings.get("SYSTEM_PASTED_CONTENT"));
         ui.set_title_text(window_title(prefix.as_deref()).into());
+        ui.set_file_name(prefix.as_deref().unwrap_or(PRODUCT_NAME).into());
+        let position = ui_state::position(&inputs).map(|(at, of)| ui_state::position_text(&strings.get("TITLEBAR_POSITION"), at, of));
+        ui.set_position_text(position.unwrap_or_default().into());
+        drop(strings);
         ui.set_loading(inputs.loading);
         ui.set_error_visible(error.is_some());
         ui.set_error_file(error.unwrap_or_default().into());

@@ -101,11 +101,11 @@ export component MenuItem inherits Rectangle {
     }
 }
 
-// Place it inside the anchor (it fills it) and call `show()`; the popup opens above the anchor.
-// Children are MenuItem / MenuSeparator rows.
+// Place it inside the anchor (it fills it) and call `show()`; the popup opens below the anchor, their left edges aligned.
+// Children are MenuItem / MenuSeparator rows. They scroll when the menu would be taller than `room`: a popup stays inside the
+// window, so it would otherwise slide over the anchor.
 export component MenuFlyout inherits Rectangle {
-    // Right edges aligned (TopEdgeAlignedRight); otherwise left edges aligned (TopEdgeAlignedLeft).
-    in property <bool> align-right: false;
+    in property <length> room: 10000px;
 
     property <int> close-request: MenuControl.close-token;
     changed close-request => {
@@ -129,8 +129,11 @@ export component MenuFlyout inherits Rectangle {
 
     popup := PopupWindow {
         close-policy: close-on-click-outside;
-        x: root.align-right ? root.width - self.width : 0px;
-        y: -self.height - 9px;
+        x: 0px;
+        y: root.height + 4px;
+        // 2px of padding and the 1px border at the top and bottom.
+        width: rows.preferred-width + 2px;
+        height: min(rows.preferred-height + 6px, root.room);
         Rectangle {
             background: Theme.flyout-background;
             border-width: 1px;
@@ -139,12 +142,27 @@ export component MenuFlyout inherits Rectangle {
             drop-shadow-blur: Theme.flyout-shadow-blur;
             drop-shadow-offset-y: Theme.flyout-shadow-offset;
             drop-shadow-color: Theme.flyout-shadow;
-            VerticalLayout {
-                padding-top: 2px + 1px;
-                padding-bottom: 2px + 1px;
-                padding-left: 1px;
-                padding-right: 1px;
-                @children
+            list := Flickable {
+                x: 1px;
+                y: 3px;
+                width: parent.width - 2px;
+                height: parent.height - 6px;
+                content-height: rows.preferred-height;
+                // A mouse click must not wait to see whether it is a drag; only a menu that scrolls can be panned.
+                interactive: self.content-height > self.height;
+                rows := VerticalLayout {
+                    height: self.preferred-height;
+                    @children
+                }
+            }
+            // The only sign that there is more: the rows can end exactly on a separator.
+            if list.content-height > list.height: Rectangle {
+                x: parent.width - self.width - 2px;
+                y: list.y - list.content-y * list.height / list.content-height;
+                width: 2px;
+                height: list.height * list.height / list.content-height;
+                border-radius: 1px;
+                background: Theme.text-disabled;
             }
         }
     }

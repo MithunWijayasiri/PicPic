@@ -156,9 +156,6 @@
   <data name="FOOTER_TOOLBAR_IMAGE_NEXT" xml:space="preserve">
     <value>下一张图像</value>
   </data>
-  <data name="FOOTER_TOOLBAR_TRANSFORM_MENU" xml:space="preserve">
-    <value>变换图像</value>
-  </data>
   <data name="FOOTER_TOOLBAR_TRANSFORM_CROP" xml:space="preserve">
     <value>裁剪图像</value>
   </data>
@@ -250,7 +247,7 @@
     <value>更小尺寸</value>
   </data>
   <data name="FOOTER_TOOLBAR_EDIT_EXTERNAL" xml:space="preserve">
-    <value>在外部编辑器中打开图像</value>
+    <value>在其他应用中编辑</value>
   </data>
   <data name="FILE_INFORMATION_NAME_TIP" xml:space="preserve">
     <value>在外部编辑器中打开</value>
@@ -266,5 +263,17 @@
   </data>
   <data name="SETTINGS_FIELD_EDITOR_BROWSE" xml:space="preserve">
     <value>浏览...</value>
+  </data>
+  <data name="MENU_COPY" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="MENU_PASTE" xml:space="preserve">
+    <value>粘贴</value>
+  </data>
+  <data name="MENU_FULLSCREEN" xml:space="preserve">
+    <value>全屏</value>
+  </data>
+  <data name="TITLEBAR_POSITION" xml:space="preserve">
+    <value>{0} / {1}</value>
   </data>
 </root>

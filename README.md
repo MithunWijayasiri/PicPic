@@ -49,7 +49,7 @@ To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 
 ## Usage
 
-Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, or the back and forward mouse buttons, move through the folder.
+Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, the back and forward mouse buttons, or the arrows that appear at the sides of the picture move through the folder.
 
 | Action | Shortcut |
 | --- | --- |

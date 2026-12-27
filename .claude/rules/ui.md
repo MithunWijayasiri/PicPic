@@ -10,7 +10,8 @@ paths:
 - `Theme.material` / `Theme.acrylic` = Mica or acrylic shows behind the window: check a surface change with the backdrop on and off.
 - Icons: `Icon { glyph }` takes a code point of `app/assets/FluentSystemIcons-Regular.ttf` (Fluent UI System Icons, MIT, upstream commit `acc9fda`), looked up by name in that repo's `fonts/FluentSystemIcons-Regular.json`. A filled symbol → SVG `path-data`.
 - Reuse `app/ui/widgets/` before adding a component. `std-widgets` only for what is missing there; its look does not follow `Theme`.
-- Rust talks to the UI through globals (`Commands`, `AppState`, `SettingsState`, `AboutState`). New action → callback on `Commands`, enabled state decided in `app/src/ui_state.rs`.
+- Rust talks to the UI through globals (`Commands`, `AppState` in `app/ui/app-state.slint`, `SettingsState`, `AboutState`). New action → callback on `Commands`, enabled state decided in `app/src/ui_state.rs`.
+- Title bar (`app/ui/titlebar.slint`): everything drags the window except the elements listed in `TitleBar.button-rects`. New bar button → add it there, to the e2e hit test, and check it at the minimum width.
 - Shortcuts live in the one `key-pressed` handler of `main.slint`. Show the shortcut in the tooltip or menu entry too.
 
 ## Text

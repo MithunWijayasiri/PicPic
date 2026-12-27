@@ -1,0 +1,49 @@
+export global Commands {
+    callback open();
+    callback file-info();
+    callback save();
+    callback save-as();
+    callback delete();
+    callback print();
+    callback edit-external();
+    callback about();
+    callback settings();
+    callback quit();
+    callback adjust();
+    callback zoom-full();
+    callback zoom-in();
+    callback zoom-out();
+    callback previous();
+    callback next();
+    callback first();
+    callback last();
+    callback crop();
+    callback rotate-left();
+    callback rotate-right();
+    callback flip-horizontal();
+    callback flip-vertical();
+    callback copy();
+    callback paste();
+    callback escape();
+    callback toggle-fullscreen();
+}
+
+// Command availability, set from Rust (ui_state::flags).
+export global AppState {
+    in property <bool> image-commands;
+    // Rotate, flip and crop: off for an SVG, which would lose its vector rendering.
+    in property <bool> transform;
+    in property <bool> save-direct;
+    in property <bool> open: true;
+    in property <bool> paste: true;
+    in property <bool> file-info;
+    in property <bool> edit-external;
+    // The file information pane is open (the C# SplitView.IsPaneOpen).
+    in-out property <bool> info-open;
+    in property <bool> navigate;
+    in property <bool> icon-strip;
+    in property <bool> fullscreen;
+    in property <string> zoom-text: "100%";
+    // The adjust button replaces the 100% button.
+    in property <bool> show-adjust;
+}

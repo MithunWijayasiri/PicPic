@@ -2,67 +2,55 @@ import { Theme } from "../theme.slint";
 import { Icon } from "icon.slint";
 import { TipArea } from "tooltip.slint";
 
-// A MenuFlyout can be declared inside; open it from `clicked`. See menu-flyout.slint.
+// Where a bar button is, in window coordinates: the native hit-test (frame.rs) leaves those spots to the app.
+export struct BarRect {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
+// Icon-only button of the title bar. A MenuFlyout can be declared inside; open it from `clicked`. See menu-flyout.slint.
+// Every one of them is listed in `TitleBar.button-rects`, or it drags the window instead of being clicked.
 export component AppBarButton inherits Rectangle {
     in property <string> glyph;
-    in property <string> path-data;
-    in property <float> viewbox-width: 16;
-    in property <float> viewbox-height: 16;
-    in property <length> icon-size: 16px;
-    // When set, shown to the right of the icon and the width fits the content.
+    // Accessible name and tooltip.
     in property <string> label;
+    // Appended to the tooltip.
+    in property <string> shortcut;
     in property <bool> enabled: true;
-    // Accessible name and tooltip of an icon-only button (a labelled one shows no tooltip).
-    in property <string> tooltip;
+    // Keeps the hover fill: the button of an open panel.
+    in property <bool> active;
+    out property <BarRect> rect: {
+        x: self.absolute-position.x,
+        y: self.absolute-position.y,
+        width: self.width,
+        height: self.height,
+    };
     callback clicked;
 
-    width: root.label == "" ? 45px : content.preferred-width;
-    height: 40px;
+    width: 36px;
+    height: 36px;
+    border-radius: 5px;
+    background: root.enabled && touch.pressed ? Theme.title-button-pressed : (root.enabled && touch.has-hover) || root.active ? Theme.title-button-hover : transparent;
     accessible-role: button;
-    accessible-label: root.label != "" ? root.label : root.tooltip;
-
-    // WinUI AppBarButton: the highlight is 36px high and leaves a 2.5px margin on each side (40px in the 45px pitch of an icon button).
-    Rectangle {
-        x: 2.5px;
-        y: 2px;
-        width: parent.width - 5px;
-        height: parent.height - 4px;
-        border-radius: Theme.control-radius;
-        background: Theme.subtle-fill(root.enabled, touch.pressed, touch.has-hover);
+    accessible-label: root.label;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
     }
 
-    content := HorizontalLayout {
-        padding-left: root.label == "" ? 0px : 12px;
-        padding-right: root.label == "" ? 0px : 12px;
-        spacing: 8px;
-        alignment: center;
-        VerticalLayout {
-            alignment: center;
-            Icon {
-                glyph: root.glyph;
-                path-data: root.path-data;
-                viewbox-width: root.viewbox-width;
-                viewbox-height: root.viewbox-height;
-                size: root.icon-size;
-                tint: root.enabled ? Theme.text-primary : Theme.text-disabled;
-            }
-        }
-        // 1px higher than centred (2px of bottom padding): the label looked low beside the icon, as in the menu items.
-        if root.label != "": VerticalLayout {
-            alignment: center;
-            padding-bottom: 2px;
-            Text {
-                text: root.label;
-                font-size: 12px;
-                color: root.enabled ? Theme.text-primary : Theme.text-disabled;
-            }
-        }
+    Icon {
+        glyph: root.glyph;
+        size: 16px;
+        tint: root.enabled ? Theme.text-primary : Theme.text-disabled;
     }
 
     touch := TipArea {
         enabled: root.enabled;
         mouse-cursor: MouseCursor.pointer;
-        tooltip: root.label == "" ? root.tooltip : "";
+        tooltip: root.shortcut == "" ? root.label : root.label + " (" + root.shortcut + ")";
         clicked => {
             root.clicked();
         }

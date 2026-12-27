@@ -156,9 +156,6 @@
   <data name="FOOTER_TOOLBAR_IMAGE_NEXT" xml:space="preserve">
     <value>Следующее изображение</value>
   </data>
-  <data name="FOOTER_TOOLBAR_TRANSFORM_MENU" xml:space="preserve">
-    <value>Преобразование</value>
-  </data>
   <data name="FOOTER_TOOLBAR_TRANSFORM_CROP" xml:space="preserve">
     <value>Обрезать изображение</value>
   </data>
@@ -250,7 +247,7 @@
     <value>Меньший размер</value>
   </data>
   <data name="FOOTER_TOOLBAR_EDIT_EXTERNAL" xml:space="preserve">
-    <value>Открыть изображение во внешнем редакторе</value>
+    <value>Изменить в другом приложении</value>
   </data>
   <data name="FILE_INFORMATION_NAME_TIP" xml:space="preserve">
     <value>Открыть во внешнем редакторе</value>
@@ -266,5 +263,17 @@
   </data>
   <data name="SETTINGS_FIELD_EDITOR_BROWSE" xml:space="preserve">
     <value>Обзор...</value>
+  </data>
+  <data name="MENU_COPY" xml:space="preserve">
+    <value>Копировать</value>
+  </data>
+  <data name="MENU_PASTE" xml:space="preserve">
+    <value>Вставить</value>
+  </data>
+  <data name="MENU_FULLSCREEN" xml:space="preserve">
+    <value>Во весь экран</value>
+  </data>
+  <data name="TITLEBAR_POSITION" xml:space="preserve">
+    <value>{0} из {1}</value>
   </data>
 </root>

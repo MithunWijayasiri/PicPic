@@ -1,6 +1,7 @@
 // Custom window frame: the system caption is removed and the Slint title bar takes its place.
 // Caption buttons are drawn by Slint but hit-tested natively (HTMINBUTTON/HTMAXBUTTON/HTCLOSE), so Windows keeps
-// snap layouts, the system menu and caption double-click behavior.
+// snap layouts, the system menu and caption double-click behavior. The rest of the bar is caption too, except the app's
+// own buttons (hit_test.rs).
 
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
@@ -10,7 +11,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use viewer_core::settings::{Backdrop, Settings, WindowState};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMSBT_MAINWINDOW, DWMSBT_NONE, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW, DWMWA_CLOAK, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
@@ -24,6 +25,7 @@ use windows::core::PCWSTR;
 
 use crate::MainWindow;
 use crate::geometry::Tracker;
+use crate::hit_test::{self, Area};
 
 const MIN_WIDTH: f32 = 768.0;
 const MIN_HEIGHT: f32 = 400.0;
@@ -41,6 +43,8 @@ type FullscreenHandler = Rc<dyn Fn(bool)>;
 thread_local! {
     static UI: RefCell<Option<slint::Weak<MainWindow>>> = const { RefCell::new(None) };
     static GEOMETRY: Cell<Geometry> = Cell::new(Geometry::default());
+    // A copy of `MainWindow.bar-buttons`: the window procedure must not evaluate Slint properties.
+    static BAR_BUTTONS: RefCell<Vec<hit_test::Rect>> = const { RefCell::new(Vec::new()) };
     // 0 = none, 1 = minimize, 2 = maximize, 3 = close
     static HOVER: Cell<i32> = const { Cell::new(0) };
     static PRESSED: Cell<i32> = const { Cell::new(0) };
@@ -192,6 +196,13 @@ fn install(ui: &MainWindow, hwnd: HWND) {
         bar_height: ui.get_title_bar_height(),
         buttons_width: ui.get_caption_buttons_width(),
     });
+    let weak = ui.as_weak();
+    ui.on_bar_buttons_changed(move || {
+        if let Some(ui) = weak.upgrade() {
+            copy_bar_buttons(&ui);
+        }
+    });
+    copy_bar_buttons(ui);
     unsafe {
         if !SetWindowSubclass(hwnd, Some(subclass_proc), 1, 0).as_bool() {
             eprintln!("frame: SetWindowSubclass failed, keeping the system caption");
@@ -207,6 +218,20 @@ fn install(ui: &MainWindow, hwnd: HWND) {
         let _ = RevokeDragDrop(hwnd);
         DragAcceptFiles(hwnd, true);
     }
+}
+
+fn copy_bar_buttons(ui: &MainWindow) {
+    let buttons = ui
+        .get_bar_buttons()
+        .iter()
+        .map(|r| hit_test::Rect {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        })
+        .collect();
+    BAR_BUTTONS.set(buttons);
 }
 
 fn scale(hwnd: HWND) -> f32 {
@@ -285,20 +310,13 @@ fn hit_test(hwnd: HWND, lparam: LPARAM) -> u32 {
             HTTOP
         };
     }
-    let y = pt.y as f32;
-    if y >= g.bar_height * s {
-        return HTCLIENT;
-    }
-    let from_right = (rc.right - pt.x) as f32;
-    let button = g.buttons_width / 3.0 * s;
-    if from_right > 3.0 * button {
-        HTCAPTION
-    } else if from_right <= button {
-        HTCLOSE
-    } else if from_right <= 2.0 * button {
-        HTMAXBUTTON
-    } else {
-        HTMINBUTTON
+    let area = BAR_BUTTONS.with_borrow(|buttons| hit_test::area(pt.x as f32 / s, pt.y as f32 / s, rc.right as f32 / s, g.bar_height, g.buttons_width, buttons));
+    match area {
+        Area::Client => HTCLIENT,
+        Area::Drag => HTCAPTION,
+        Area::Minimize => HTMINBUTTON,
+        Area::Maximize => HTMAXBUTTON,
+        Area::Close => HTCLOSE,
     }
 }
 

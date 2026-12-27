@@ -38,7 +38,7 @@ component InfoRow inherits HorizontalLayout {
     }
 }
 
-// File information pane (XAML SplitView pane, Overlay, right): the parent places it; 320px wide, the 1px left border included.
+// File information pane, right of the picture area: the parent places it.
 export component InfoPane inherits Rectangle {
     in property <InfoFields> info;
     callback close;
@@ -46,25 +46,14 @@ export component InfoPane inherits Rectangle {
     callback name-clicked;
     in property <bool> can-edit;
 
-    width: 320px;
-    background: Theme.flyout-background;
+    // Room for a value beside its icon.
+    property <length> text-width: root.width - 72px;
 
-    // Swallows pointer and wheel events so they never reach the image view underneath.
-    TouchArea {
-        scroll-event(event) => {
-            EventResult.accept
-        }
-    }
-
-    Rectangle {
-        x: 0px;
-        width: 1px;
-        background: Theme.app-bar-border;
-    }
+    width: 272px;
+    background: Theme.bar-background;
 
     VerticalLayout {
         padding: 16px;
-        padding-left: 17px;
         alignment: start;
         // Title row: text and the 44px close button.
         HorizontalLayout {
@@ -80,16 +69,16 @@ export component InfoPane inherits Rectangle {
             }
         }
         // Rows 1 and 2: the 16px icon centered on one 20px text line (Margin="4,0"); rows 3 and 4: icon at the top (Margin="4,2"). Both land at y 2px.
-        // No right padding: the text keeps its 248px MaxWidth as in XAML, where it may run into the pane padding.
+        // The text stops at `text-width`, short of the pane's right padding.
         // File name.
         InfoRow {
             glyph: "\u{F488}";
-            if !root.can-edit: Text { text: root.info.name; max-width: 248px; overflow: elide; wrap: no-wrap; color: Theme.text-primary; }
+            if !root.can-edit: Text { text: root.info.name; max-width: root.text-width; overflow: elide; wrap: no-wrap; color: Theme.text-primary; }
             // A link to the external editor, only as wide as the name.
             if root.can-edit: HorizontalLayout {
                 alignment: start;
                 HyperlinkButton {
-                    width: min(self.preferred-width, 248px);
+                    width: min(self.preferred-width, root.text-width);
                     text: root.info.name;
                     tooltip: root.info.name + "\n" + Tr.t("FILE_INFORMATION_NAME_TIP");
                     clicked => {
@@ -101,12 +90,12 @@ export component InfoPane inherits Rectangle {
         // Date.
         InfoRow {
             glyph: "\u{E24E}";
-            Text { text: root.info.date; max-width: 248px; wrap: word-wrap; color: Theme.text-primary; }
+            Text { text: root.info.date; max-width: root.text-width; wrap: word-wrap; color: Theme.text-primary; }
         }
         // Dimensions, size, depth.
         InfoRow {
             glyph: "\u{F67C}";
-            Text { text: Tr.t("FILE_INFORMATION_DIMENSIONS"); max-width: 248px; color: Theme.text-secondary; }
+            Text { text: Tr.t("FILE_INFORMATION_DIMENSIONS"); max-width: root.text-width; color: Theme.text-secondary; }
             HorizontalLayout {
                 spacing: 16px;
                 alignment: start;
@@ -118,15 +107,15 @@ export component InfoPane inherits Rectangle {
         // Shooting details, each line only when the EXIF has it.
         if root.info.shooting: InfoRow {
             glyph: "\u{F254}";
-            Text { text: Tr.t("FILE_INFORMATION_SHOOTING"); max-width: 248px; color: Theme.text-secondary; }
-            if root.info.camera != "": Text { text: root.info.camera; max-width: 248px; overflow: elide; font-size: 12px; color: Theme.text-primary; }
-            if root.info.lens != "": Text { text: root.info.lens; max-width: 248px; overflow: elide; font-size: 12px; color: Theme.text-primary; }
+            Text { text: Tr.t("FILE_INFORMATION_SHOOTING"); max-width: root.text-width; color: Theme.text-secondary; }
+            if root.info.camera != "": Text { text: root.info.camera; max-width: root.text-width; overflow: elide; font-size: 12px; color: Theme.text-primary; }
+            if root.info.lens != "": Text { text: root.info.lens; max-width: root.text-width; overflow: elide; font-size: 12px; color: Theme.text-primary; }
             if root.info.settings.length > 0: HorizontalLayout {
                 spacing: 16px;
                 alignment: start;
                 for value in root.info.settings: Text { text: value; font-size: 12px; color: Theme.text-primary; }
             }
-            if root.info.taken != "": Text { text: root.info.taken; max-width: 248px; overflow: elide; font-size: 12px; color: Theme.text-primary; }
+            if root.info.taken != "": Text { text: root.info.taken; max-width: root.text-width; overflow: elide; font-size: 12px; color: Theme.text-primary; }
             if root.info.map-url != "": HorizontalLayout {
                 alignment: start;
                 HyperlinkButton {
@@ -139,12 +128,12 @@ export component InfoPane inherits Rectangle {
         // Folder, a link to Explorer.
         InfoRow {
             glyph: "\u{F42E}";
-            Text { text: Tr.t("FILE_INFORMATION_FOLDER_PATH"); max-width: 248px; color: Theme.text-secondary; }
+            Text { text: Tr.t("FILE_INFORMATION_FOLDER_PATH"); max-width: root.text-width; color: Theme.text-secondary; }
             // Only as wide as the text, so the click area ends where the link does; a long path is elided, whole in the tooltip.
             HorizontalLayout {
                 alignment: start;
                 HyperlinkButton {
-                    width: min(self.preferred-width, 248px);
+                    width: min(self.preferred-width, root.text-width);
                     text: root.info.folder;
                     font-size: 12px;
                     tooltip: root.info.folder + "\n" + Tr.t("FILE_INFORMATION_FOLDER_PATH_TIP");

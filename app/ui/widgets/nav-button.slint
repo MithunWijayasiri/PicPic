@@ -1,0 +1,47 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+import { TipArea } from "tooltip.slint";
+
+// Round previous / next button over the picture.
+export component NavButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <string> shortcut;
+    callback clicked;
+    // Mouse back and forward buttons: they work over the button as over the picture.
+    callback back();
+    callback forward();
+
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: touch.has-hover ? Theme.nav-button-hover : Theme.nav-button;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    Icon {
+        glyph: root.glyph;
+        size: 20px;
+        tint: Theme.nav-button-icon;
+    }
+
+    touch := TipArea {
+        mouse-cursor: MouseCursor.pointer;
+        tooltip: root.label + " (" + root.shortcut + ")";
+        clicked => {
+            root.clicked();
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                if event.button == PointerEventButton.back {
+                    root.back();
+                } else if event.button == PointerEventButton.forward {
+                    root.forward();
+                }
+            }
+        }
+    }
+}
