@@ -1,0 +1,14 @@
+use std::path::Path;
+
+/// `viewer-core/build.rs` finds this folder through Cargo's internal layout: fails when a Cargo update moves it.
+#[test]
+fn native_dlls_are_next_to_the_exe() {
+    let exe = Path::new(env!("CARGO_BIN_EXE_ImageViewer"));
+    for entry in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("native")).expect("read native dir") {
+        let src = entry.expect("native dir entry").path();
+        if src.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")) {
+            let copy = exe.with_file_name(src.file_name().expect("file name"));
+            assert!(copy.is_file(), "missing: {}", copy.display());
+        }
+    }
+}

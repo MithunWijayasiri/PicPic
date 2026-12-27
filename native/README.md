@@ -1,6 +1,6 @@
 # Native runtime DLLs
 
-Loaded at runtime by `viewer-core`: `src\picture\heif.rs` for HEIC / HEIF / AVIF, `src\picture\jxl.rs` to write JPEG XL. `viewer-core\build.rs` copies every `*.dll` here next to the built binaries and test executables.
+Loaded at runtime by `viewer-core`: `src\picture\heif.rs` for HEIC / HEIF / AVIF, `src\picture\jxl.rs` to write JPEG XL. `viewer-core\build.rs` copies every `*.dll` here next to the built binaries. Test executables are elsewhere: a test that loads one of these DLLs calls `fixture_dir()` (`viewer-core\tests\support`), which copies them beside it.
 
 | File | Version | Source | SHA-256 |
 |------|---------|--------|---------|

@@ -1,11 +1,30 @@
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
+use std::sync::Once;
 
 use image::{DynamicImage, RgbaImage};
 
 pub fn fixture_dir() -> tempfile::TempDir {
+    copy_native_dlls();
     tempfile::tempdir().expect("create temp dir")
+}
+
+/// libheif and libjxl load from the folder of the running exe. Copies `native\*.dll` next to this test executable,
+/// once per process.
+fn copy_native_dlls() {
+    static COPIED: Once = Once::new();
+    COPIED.call_once(|| {
+        let exe = std::env::current_exe().expect("test executable path");
+        let native = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("native");
+        for entry in std::fs::read_dir(native).expect("read native dir") {
+            let src = entry.expect("native dir entry").path();
+            if src.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")) {
+                let dst = exe.with_file_name(src.file_name().expect("file name"));
+                std::fs::copy(&src, &dst).unwrap_or_else(|e| panic!("copy {}: {e}", src.display()));
+            }
+        }
+    });
 }
 
 /// Deterministic sample: pixel (x, y) = [x*10+1, y*10+2, 30, 255].
