@@ -7,13 +7,14 @@ paths:
   - "app/build.rs"
   - "app/Cargo.toml"
   - "installer/**"
+  - ".github/workflows/build.yml"
   - "viewer-core/src/association.rs"
   - "viewer-core/src/settings.rs"
 ---
 
 # App identity
 
-Name, exe, registry keys, install folder, URI protocol, toast id (`AUMID`) and update feed are repeated in Rust and in the NSIS script. Change one → change all, then grep for the old value.
+Name, exe, registry keys, install folder, URI protocol, toast id (`AUMID`) and update feed are repeated in Rust, in the NSIS script and in the smoke test of `build.yml`. Change one → change all, then grep for the old value.
 
 - Name and exe `PicPic`, publisher `Mithun Wijayasiri`, settings key `SOFTWARE\Mithun Wijayasiri\PicPic`, ProgIDs `PicPic.<ext>`, protocol `picpic:`, `AUMID` `MithunWijayasiri.PicPic`, setup `PicPic-<version>-setup.exe`.
 - Must differ from upstream's values, or PicPic and Image Viewer overwrite each other's settings, file associations and uninstall entry.
