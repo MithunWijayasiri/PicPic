@@ -1,82 +1,139 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/dragonofmercy/image-viewer/main/.github/icon.png" alt="Image Viewer" width="96" height="96">
-</p>
+# PicPic
 
-<h1 align="center">Image Viewer for Windows</h1>
-
-<p align="center">Simple image viewer for Windows.</p>
+<p align="center"><img src=".github/banner.png" alt="PicPic, an image viewer for Windows" /></p>
 
 <p align="center">
-  <a href="https://github.com/dragonofmercy/image-viewer/releases/latest"><img src="https://badgen.net/github/release/dragonofmercy/image-viewer/stable?icon=github" alt="Latest release"></a>
-  <a href="https://github.com/dragonofmercy/image-viewer/releases"><img src="https://badgen.net/github/assets-dl/dragonofmercy/image-viewer?icon=github" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://badgen.net/github/license/dragonofmercy/image-viewer" alt="License"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white" alt="Rust"></a>
-  <a href="https://www.microsoft.com/windows"><img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6?logo=windows&logoColor=white" alt="Platform"></a>
-  <a href="https://ko-fi.com/dragonofmercy"><img src="https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?logo=kofi&logoColor=white" alt="Donate"></a>
+  <a href="https://github.com/MithunWijayasiri/PicPic/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MithunWijayasiri/PicPic"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white">
 </p>
 
-Image extensions supported: jpg, jpeg, bmp, png, gif, tif, tiff, tga, ico, webp, svg, jxl (JPEG XL), avif, heic and heif. Nothing to install: every format is decoded by the app itself.
-
-![](/.github/screen.webp)
+PicPic is an image viewer for Windows that opens a picture and lets you move through its folder. It can also crop, rotate, flip, convert and print.
 
 ## Features
 
-- Browse the images of a folder in natural order, with the next one loaded in advance
-- Zoom from 10% to 1000%, fit to window or actual size, drag to pan, fullscreen
-- Animated GIF and WebP playback, and a picker for each size stored in an ICO file
-- Crop (free, original proportions, 1:1, 16:9, 16:10 or 4:3), rotate and flip
-- Save as JPEG, PNG, WebP, BMP, GIF, TIFF, TGA or JPEG XL, with adjustable JPEG and WebP quality. Animations stay animated in GIF and WebP
-- EXIF data and color profile kept when saving as JPEG, PNG or WebP
-- Copy and paste images through the clipboard, or drop a file on the window to open it
-- Print, delete to the recycle bin, and a file information panel with the shooting details of photos (camera, lens, settings, date taken, location on a map)
-- Open the image in an external editor of your choice (Paint by default), and see it reloaded when the file changes on disk
-- Light and dark themes, optional checkerboard behind transparent images
-- Available in English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese
-- Added to the Windows "Open with" menu without changing your default apps
+- Opens JPEG, PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC files, with no codecs to install.
+- Steps through the images of a folder in natural order, loading the next one in advance.
+- Zooms from 10% to 1000%, fits to the window or shows the actual size, pans by dragging and goes fullscreen.
+- Plays animated GIF and WebP, and lets you pick each size stored in an ICO file.
+- Crops (free, original proportions, 1:1, 16:9, 16:10 or 4:3), rotates and flips.
+- Saves as JPEG, PNG, WebP, BMP, GIF, TIFF, TGA or JPEG XL, with a quality setting for JPEG and WebP. GIF and WebP keep their animation.
+- Keeps EXIF data and the color profile when saving as JPEG, PNG or WebP.
+- Copies and pastes through the clipboard, and opens a file you drop on the window.
+- Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
+- Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
+- Has light and dark themes and an optional checkerboard behind transparent images.
+- Speaks English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese.
+- Adds itself to the Windows **Open with** menu without changing your default apps.
 
-## How to build
+## Install
 
-**Requirements**: Windows 10 1809 or later (x64) and the [Rust](https://rustup.rs/) stable toolchain for MSVC (Visual Studio Build Tools with the C++ workload).
+You need Windows 10 version 1809 or later, 64-bit (x64).
 
-```pwsh
-cargo build --release
-```
+1. Download `PicPic-<version>-setup.exe` from the [releases page](https://github.com/MithunWijayasiri/PicPic/releases).
+2. Run it. If Windows SmartScreen warns you, click **More info**, then **Run anyway**.
 
-The runnable exe is `target\release\ImageViewer.exe`. The DLLs from `native\` must stay next to the exe: the C++ runtime is needed to start the app, libheif to open heic, heif and avif files, libjxl to save as JPEG XL.
+The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Your settings are kept.
 
-## How to install
+<details>
+<summary>Portable zip</summary>
 
-**Requirements**: Windows 10 1809 or later (x64). The app is self-contained, nothing to install first.
+1. Download `PicPic-<version>-portable.zip` from the [releases page](https://github.com/MithunWijayasiri/PicPic/releases).
+2. Unzip the whole archive into a folder you will keep.
+3. Run `PicPic.exe`.
 
-1. Download `ImageViewer-X.Y.Z-setup.exe` from the [latest release](https://github.com/dragonofmercy/image-viewer/releases).
-2. Run it. Windows SmartScreen will warn that the file is not signed - click **More info** then **Run anyway**.
-3. The installer puts the app in `%LOCALAPPDATA%\Programs\Image Viewer\`, adds a Start Menu shortcut and launches the app when done. It replaces an older copy installed with the previous `Setup.exe` and keeps your settings.
-4. The app checks for updates and shows a notification when a new version is available. Download and install it from the notification, or with the **Check for updates** button in the About dialog. The update is a signed setup that is verified before it runs.
+The portable copy does not check for updates and does not add itself to **Open with**.
 
-A portable zip (`ImageViewer-X.Y.Z-portable.zip`) is also published with each release: unzip it anywhere and run it, without updates or file associations. To uninstall, use **Settings > Apps > Installed apps > Image Viewer > Uninstall**.
+</details>
 
-## Credits
+To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 
-This project stands on the shoulders of these open-source libraries:
+## Usage
 
-- [Slint](https://slint.dev/) - the user interface toolkit, used under the Slint Royalty-free license
-- [image](https://github.com/image-rs/image) - image decoding, encoding and processing
-- [jxl-oxide](https://github.com/tirr-c/jxl-oxide) - JPEG XL decoding
-- [resvg](https://github.com/linebender/resvg) - SVG rendering
-- [libheif](https://github.com/strukturag/libheif) - HEIC, HEIF and AVIF support, with [libde265](https://github.com/strukturag/libde265) (HEVC decoding), [dav1d](https://code.videolan.org/videolan/dav1d) and [aom](https://aomedia.googlesource.com/aom/) (AV1)
-- [libjxl](https://github.com/libjxl/libjxl) with [Brotli](https://github.com/google/brotli) - JPEG XL encoding
-- [NSIS](https://nsis.sourceforge.io/) - installer
+Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, or the back and forward mouse buttons, move through the folder.
 
-Their licenses are listed in the app, under **About > Third-party licenses**.
+| Action | Shortcut |
+| --- | --- |
+| Open | `Ctrl+O` |
+| Previous / next image | `←` `↓` / `→` `↑` |
+| First / last image | `Home` / `End` |
+| Zoom in / out | `+` / `-` |
+| Zoom to fit / actual size | `Ctrl+0` / `Ctrl+1` |
+| Fullscreen | `F11` |
+| Crop | `Alt+C` |
+| Rotate left / right | `Alt+←` / `Alt+→` |
+| Flip horizontally / vertically | `Alt+H` / `Alt+V` |
+| Copy / paste | `Ctrl+C` / `Ctrl+V` |
+| Save / save as | `Ctrl+S` / `Ctrl+Shift+S` |
+| Edit in external editor | `Ctrl+E` |
+| File info | `Ctrl+I` |
+| Print | `Ctrl+P` |
+| Move to recycle bin | `Delete` |
+| Settings | `F10` |
+| About | `Ctrl+F1` |
+| Quit | `Ctrl+Q` |
 
-## AI disclaimer
+## Troubleshooting
 
-This application is developed with the help of [Claude Code](https://claude.com/claude-code),
-an AI coding assistant. I decide what gets built and review the changes, and every
-feature is tested by hand by me before it is released.
+**Windows SmartScreen blocks the setup**
+
+- Click **More info**, then **Run anyway**. The warning appears because the setup is not code-signed.
+
+**The portable copy does not start, or HEIC and AVIF files do not open**
+
+- Unzip the whole archive again. The DLL files must stay in the same folder as `PicPic.exe`.
+
+**Double-clicking a picture opens another app**
+
+- PicPic never changes your default apps. Right-click a picture, choose **Open with > Choose another app**, pick PicPic and select **Always**.
+
+**PicPic is not listed under Open with**
+
+- Start the installed app once. The portable copy is not listed.
+
+**No update notification appears**
+
+- PicPic checks only when you ask until you choose a schedule under **Settings > Find updates**. You can also check from the **About** dialog. The portable copy never checks.
+
+## Contributing
+
+Open an [issue](https://github.com/MithunWijayasiri/PicPic/issues) to discuss a change first. Then branch off `main`, follow [Build from source](docs/BUILD-FROM-SOURCE.md) to set up, and open a pull request against `main`.
+
+AI-assisted contributions are welcome if you understand and have tested the change.
+
+Report security problems privately, as described in the [security policy](SECURITY.md).
+
+## Privacy
+
+PicPic has no telemetry and no account. It goes online only to update itself, and only the installed copy does:
+
+- **Update check:** reads `latest.json` from this repository's [releases](https://github.com/MithunWijayasiri/PicPic/releases) on GitHub. It happens when you press the button in **About**, or at startup if you chose a daily, weekly or monthly check. No schedule is set by default.
+- **Update download:** fetches the new setup only when you ask for it. It runs only if its signature is valid.
+
+As with any download, GitHub sees your IP address. Your images and their data are not sent.
+
+Links you click open in your browser. **Show on map** opens [openstreetmap.org](https://www.openstreetmap.org/) with the photo's GPS coordinates.
+
+Everything else stays on your PC: settings in the registry under `HKEY_CURRENT_USER\SOFTWARE\Mithun Wijayasiri\PicPic`, downloaded updates in `%LOCALAPPDATA%\PicPic\updates`, and temporary files made for printing in `%TEMP%`.
 
 ## Support
 
-If this project helps to increase your productivity, you can give me a cup of coffee :)
+If PicPic is useful to you, you can support it on [Ko-fi](https://ko-fi.com/mithunwijayasiri).
 
-<a href="https://ko-fi.com/dragonofmercy"><img src="https://cdn.ko-fi.com/cdn/kofi2.png?v=3" alt="Donate" width="160"></a>
+## Credits
+
+PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer) by DragonOfMercy. It is built with:
+
+- [Slint](https://slint.dev/): user interface, under the Slint Royalty-free license
+- [image](https://github.com/image-rs/image): image decoding, encoding and processing
+- [jxl-oxide](https://github.com/tirr-c/jxl-oxide): JPEG XL decoding
+- [resvg](https://github.com/linebender/resvg): SVG rendering
+- [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265), [dav1d](https://code.videolan.org/videolan/dav1d) and [aom](https://aomedia.googlesource.com/aom/): HEIC, HEIF and AVIF
+- [libjxl](https://github.com/libjxl/libjxl) with [Brotli](https://github.com/google/brotli): JPEG XL encoding
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
+- [NSIS](https://nsis.sourceforge.io/): installer
+
+Their licenses are listed in the app under **About > Third-party licenses**.
+
+## License
+
+[BSD-3-Clause](LICENSE)
