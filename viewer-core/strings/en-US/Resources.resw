@@ -279,4 +279,25 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Always on top</value>
   </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Set as wallpaper: centered</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Set as wallpaper: tiled</value>
+  </data>
+  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
+    <value>Set as wallpaper: stretched</value>
+  </data>
+  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
+    <value>Restore previous wallpaper</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Sorry, the wallpaper could not be set</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
+    <value>Sorry, the previous wallpaper could not be restored</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
+    <value>Some files of the previous wallpaper no longer exist, so it could not be fully restored</value>
+  </data>
 </root>

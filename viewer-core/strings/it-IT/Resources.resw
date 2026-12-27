@@ -279,4 +279,25 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Sempre in primo piano</value>
   </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Sfondo desktop: centrato</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Sfondo desktop: affiancato</value>
+  </data>
+  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
+    <value>Sfondo desktop: allungato</value>
+  </data>
+  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
+    <value>Ripristina lo sfondo precedente</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Spiacenti, impossibile impostare lo sfondo del desktop</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
+    <value>Spiacenti, impossibile ripristinare lo sfondo precedente</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
+    <value>Alcuni file dello sfondo precedente non esistono più, quindi non è stato possibile ripristinarlo completamente</value>
+  </data>
 </root>

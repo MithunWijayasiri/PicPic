@@ -3538,6 +3538,7 @@ dependencies = [
  "image",
  "minisign-verify",
  "raw-window-handle",
+ "serde",
  "serde_json",
  "slint",
  "slint-build",

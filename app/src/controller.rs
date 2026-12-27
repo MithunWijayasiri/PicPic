@@ -3,6 +3,7 @@
 //! Rule: no `RefCell` borrow of the document is held across a call into Slint or `ImageHost`.
 
 use std::cell::{Cell, RefCell};
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant, SystemTime};
@@ -20,8 +21,9 @@ use crate::crop::{self, Handle, Sel};
 use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver, Source, Stamp, frame_delay, next_icon_index, quality_for, reveal_offset, save_route, stamp};
 use crate::file_info;
 use crate::image_host::{ImageHost, buffer_of};
+use crate::wallpaper::{self, Position, Restored};
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell};
-use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, window_title};
+use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, win, window_title};
 use windows::Win32::Foundation::HWND;
 
 thread_local! {
@@ -79,8 +81,10 @@ pub struct Controller {
     /// Direction of the last navigation: the preload goes the same way.
     backward: Cell<bool>,
     saver: Saver,
-    /// The window was asked to close during a save: it closes once the save succeeded.
+    /// The window was asked to close during a save or a wallpaper change: it closes once that succeeded.
     close_pending: Cell<bool>,
+    /// A wallpaper worker runs: one at a time, each reads what the one before left on the desktop.
+    wallpaper_busy: Cell<bool>,
     /// A Save As dialog or the shell's recycle UI is up (`SavingProcess` in 1.x): a second save or delete queued meanwhile is dropped.
     modal: Cell<bool>,
     strings: Rc<RefCell<Strings>>,
@@ -105,6 +109,7 @@ impl Controller {
             backward: Cell::new(false),
             saver: Saver::new(),
             close_pending: Cell::new(false),
+            wallpaper_busy: Cell::new(false),
             modal: Cell::new(false),
             strings,
             anim: slint::Timer::default(),
@@ -143,8 +148,12 @@ impl Controller {
         commands.on_toggle_fullscreen(bind(c, Self::toggle_fullscreen));
         commands.on_toggle_always_on_top(bind(c, Self::toggle_always_on_top));
         commands.on_crop(bind(c, Self::start_crop));
+        commands.on_wallpaper_center(bind(c, |c| c.set_wallpaper(Position::Center)));
+        commands.on_wallpaper_tile(bind(c, |c| c.set_wallpaper(Position::Tile)));
+        commands.on_wallpaper_stretch(bind(c, |c| c.set_wallpaper(Position::Stretch)));
+        commands.on_wallpaper_restore(bind(c, Self::restore_wallpaper));
         ui.on_dialog_closed(deferred(c, Self::dialog_closed));
-        ui.on_window_activated(bind(c, Self::reload_if_changed));
+        ui.on_window_activated(bind(c, Self::activated));
         ui.on_crop_reset(bind(c, Self::crop_reset));
         ui.on_crop_apply(bind(c, Self::crop_apply));
         ui.on_crop_cancel(bind(c, Self::crop_cancel));
@@ -526,6 +535,13 @@ impl Controller {
         }
     }
 
+    /// What may have changed while another window was in front.
+    fn activated(&self) {
+        // Another PicPic window may have changed the wallpaper: Restore follows.
+        self.refresh_ui();
+        self.reload_if_changed();
+    }
+
     /// The stamp a newly decoded picture was read under, for the cache and for the reload check alike.
     fn set_stamp(&self, stamp: Option<Stamp>) {
         self.stamp.set(stamp);
@@ -786,13 +802,13 @@ impl Controller {
         }
     }
 
-    /// Close handler: true (keep the window) while a save runs; the window then closes once the save succeeded.
+    /// Close handler: true (keep the window) while a save or a wallpaper change runs; the window then closes once it succeeded.
     pub fn defer_close(&self) -> bool {
-        let saving = self.doc.borrow().saving;
-        if saving {
+        let busy = self.doc.borrow().saving || self.wallpaper_busy.get();
+        if busy {
             self.close_pending.set(true);
         }
-        saving
+        busy
     }
 
     /// `Context.DeleteImage`: recycles the file, then shows the next file of the folder, or clears the view when none is left.
@@ -964,6 +980,65 @@ impl Controller {
         }
     }
 
+    /// Set as wallpaper: the picture as shown, edits included, goes to a worker as pixels.
+    fn set_wallpaper(&self, position: Position) {
+        if self.dialog_open() {
+            return;
+        }
+        let shown = {
+            let doc = self.doc.borrow();
+            let allowed = ui_state::flags(&self.inputs(&doc)).set_wallpaper;
+            doc.picture.as_ref().filter(|_| allowed).map(|p| (p.current().clone(), p.icc_profile().map(<[u8]>::to_vec)))
+        };
+        let Some((pixels, icc)) = shown else { return };
+        self.start_wallpaper("SYSTEM_WALLPAPER_ERROR", move || win::wallpaper::set(&pixels, icc.as_deref(), position).map(|()| None));
+    }
+
+    fn restore_wallpaper(&self) {
+        if self.dialog_open() || !ui_state::flags(&self.inputs(&self.doc.borrow())).restore_wallpaper {
+            return;
+        }
+        self.start_wallpaper("SYSTEM_WALLPAPER_RESTORE_ERROR", || win::wallpaper::restore().map(|outcome| (outcome == Restored::Part).then_some("SYSTEM_WALLPAPER_RESTORE_PARTIAL")));
+    }
+
+    /// Runs `job` on its own thread. Its value is a message to show after a success, `failed` is the one for an error.
+    fn start_wallpaper(&self, failed: &'static str, job: impl FnOnce() -> wallpaper::Result<Option<&'static str>> + Send + 'static) {
+        if self.wallpaper_busy.replace(true) {
+            return;
+        }
+        self.refresh_ui();
+        let spawned = std::thread::Builder::new().name("wallpaper".into()).spawn(move || {
+            // A panic must not leave the commands off and the window unable to close.
+            let result = panic::catch_unwind(AssertUnwindSafe(job)).unwrap_or_else(|_| Err("the wallpaper thread panicked".into()));
+            let message = result.unwrap_or_else(|e| {
+                eprintln!("cannot change the wallpaper: {e}");
+                Some(failed)
+            });
+            // Fails only once the event loop is gone: nothing left to show the result in.
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(c) = current() {
+                    c.wallpaper_done(message);
+                }
+            });
+        });
+        if let Err(e) = spawned {
+            eprintln!("cannot start the wallpaper thread: {e}");
+            self.wallpaper_done(Some(failed));
+        }
+    }
+
+    fn wallpaper_done(&self, message: Option<&str>) {
+        self.wallpaper_busy.set(false);
+        self.refresh_ui();
+        // A message keeps the window open: it must be seen.
+        let close = self.close_pending.replace(false) && message.is_none();
+        if let Some(key) = message {
+            self.show_error(key);
+        } else if close && let Some(ui) = self.ui.upgrade() {
+            ui.window().dispatch_event(WindowEvent::CloseRequested);
+        }
+    }
+
     /// Stops the frame timer: new load, crop start, window close.
     pub fn stop_animation(&self) {
         self.anim.stop();
@@ -1056,6 +1131,15 @@ impl Controller {
         ui.set_crop_ratios(ModelRc::new(VecModel::from(labels)));
     }
 
+    /// The document's state and the wallpaper's.
+    fn inputs(&self, doc: &Document) -> ui_state::Inputs {
+        ui_state::Inputs {
+            wallpaper_busy: self.wallpaper_busy.get(),
+            wallpaper_remembered: wallpaper::restorable(&Settings::app().wallpaper_previous()),
+            ..doc.inputs()
+        }
+    }
+
     /// `UpdateButtonsAccessiblity` + `LoadingDisplay`: command flags, title, dimensions, ring and error panel.
     pub fn refresh_ui(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
@@ -1066,7 +1150,7 @@ impl Controller {
             if doc.saving && doc.picture.is_none() {
                 return;
             }
-            (doc.inputs(), doc.error.clone())
+            (self.inputs(&doc), doc.error.clone())
         };
         self.host.set_locked(inputs.cropping);
         ui.set_cropping(inputs.cropping);
@@ -1078,6 +1162,8 @@ impl Controller {
         app.set_paste(flags.paste);
         app.set_file_info(flags.file_info);
         app.set_edit_external(flags.edit_external);
+        app.set_set_wallpaper(flags.set_wallpaper);
+        app.set_restore_wallpaper(flags.restore_wallpaper);
         app.set_navigate(flags.navigate);
         app.set_icon_strip(flags.icon_strip);
         let strings = self.strings.borrow();

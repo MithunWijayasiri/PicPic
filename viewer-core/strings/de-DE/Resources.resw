@@ -279,4 +279,25 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Immer im Vordergrund</value>
   </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Als Hintergrund: zentriert</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Als Hintergrund: gekachelt</value>
+  </data>
+  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
+    <value>Als Hintergrund: gestreckt</value>
+  </data>
+  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
+    <value>Vorherigen Hintergrund wiederherstellen</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Der Desktophintergrund konnte leider nicht festgelegt werden</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
+    <value>Der vorherige Desktophintergrund konnte leider nicht wiederhergestellt werden</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
+    <value>Einige Dateien des vorherigen Desktophintergrunds sind nicht mehr vorhanden, er konnte nicht vollständig wiederhergestellt werden</value>
+  </data>
 </root>

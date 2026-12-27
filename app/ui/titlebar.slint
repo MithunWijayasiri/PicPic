@@ -98,6 +98,11 @@ export component TitleBar inherits Rectangle {
             MenuItem { glyph: "\u{F582}"; text: Tr.t("FOOTER_TOOLBAR_EDIT_EXTERNAL"); shortcut-text: "Ctrl+E"; enabled: AppState.edit-external; clicked => { Commands.edit-external(); } }
             MenuItem { glyph: "\u{E684}"; text: Tr.t("MENU_FULLSCREEN"); shortcut-text: "F11"; clicked => { Commands.toggle-fullscreen(); } }
             MenuSeparator { }
+            MenuItem { glyph: "\u{F488}"; text: Tr.t("MENU_WALLPAPER_CENTER"); enabled: AppState.set-wallpaper; clicked => { Commands.wallpaper-center(); } }
+            MenuItem { glyph: "\u{F462}"; text: Tr.t("MENU_WALLPAPER_TILE"); enabled: AppState.set-wallpaper; clicked => { Commands.wallpaper-tile(); } }
+            MenuItem { glyph: "\u{EA4F}"; text: Tr.t("MENU_WALLPAPER_STRETCH"); enabled: AppState.set-wallpaper; clicked => { Commands.wallpaper-stretch(); } }
+            MenuItem { glyph: "\u{F199}"; text: Tr.t("MENU_WALLPAPER_RESTORE"); enabled: AppState.restore-wallpaper; clicked => { Commands.wallpaper-restore(); } }
+            MenuSeparator { }
             MenuItem { glyph: "\u{F6A9}"; text: Tr.t("FOOTER_TOOLBAR_MENU_OPTIONS"); shortcut-text: "F10"; clicked => { Commands.settings(); } }
             MenuItem { glyph: "\u{F220}"; text: Tr.t("FOOTER_TOOLBAR_MENU_ABOUT"); shortcut-text: "Ctrl+F1"; clicked => { Commands.about(); } }
             MenuItem { glyph: "\u{EAFA}"; text: Tr.t("FOOTER_TOOLBAR_MENU_QUIT"); shortcut-text: "Ctrl+Q"; clicked => { Commands.quit(); } }

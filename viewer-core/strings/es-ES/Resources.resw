@@ -279,4 +279,25 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Siempre visible</value>
   </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Fondo de pantalla: centrado</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Fondo de pantalla: en mosaico</value>
+  </data>
+  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
+    <value>Fondo de pantalla: estirado</value>
+  </data>
+  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
+    <value>Restaurar el fondo anterior</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Lo sentimos, no se pudo establecer el fondo de pantalla</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
+    <value>Lo sentimos, no se pudo restaurar el fondo de pantalla anterior</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
+    <value>Algunos archivos del fondo de pantalla anterior ya no existen, por lo que no se pudo restaurar por completo</value>
+  </data>
 </root>

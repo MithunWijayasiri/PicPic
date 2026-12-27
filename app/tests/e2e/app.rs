@@ -27,8 +27,9 @@ use winreg::enums::HKEY_CURRENT_USER;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(25);
-/// The window's minimum width in logical px, as `frame.rs` sets it.
+/// The window's minimum size in logical px, as `frame.rs` sets it.
 const MIN_WIDTH: f32 = 768.0;
+const MIN_HEIGHT: f32 = 400.0;
 /// Parent of the private registry keys, one per running app.
 const REGISTRY_PARENT: &str = r"SOFTWARE\PicPic E2E Tests";
 const LANGUAGE: &str = "en-US";
@@ -54,6 +55,7 @@ pub struct App {
     root: Value,
     strings: Strings,
     registry: String,
+    settings: Settings,
     data: tempfile::TempDir,
     _one_app: MutexGuard<'static, ()>,
 }
@@ -91,6 +93,7 @@ impl App {
             root: Value::Null,
             strings: Strings::load(LANGUAGE),
             registry,
+            settings,
             data,
             _one_app: one_app,
         };
@@ -130,6 +133,16 @@ impl App {
         self.try_call(tool, arguments).unwrap_or_else(|e| panic!("{tool}: {e}"))
     }
 
+    /// The app's settings, in its private registry key.
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// The app's `LOCALAPPDATA`.
+    pub fn local_data(&self) -> &Path {
+        self.data.path()
+    }
+
     /// The text the app shows for a key of `viewer-core/strings`.
     fn string(&self, key: &str) -> String {
         self.strings.get(key)
@@ -166,6 +179,27 @@ impl App {
         let button = self.wait(&format!("the button {label:?}"), |app| app.find("Button", &label));
         self.call("click_element", json!({ "elementHandle": button }));
         self.leave_picture();
+    }
+
+    /// Opens the menu and returns once it shows the entry named by a string key.
+    #[track_caller]
+    pub fn open_menu(&self, key: &str) {
+        self.click("FOOTER_TOOLBAR_MENU");
+        self.wait_string(key);
+    }
+
+    /// Clicks the entry of the open menu named by a string key; does nothing while it is not there.
+    pub fn click_entry(&self, key: &str) {
+        if let Some(entry) = self.find("Text", &self.string(key)) {
+            let _ = self.try_call("click_element", json!({ "elementHandle": entry }));
+        }
+    }
+
+    /// Scrolls the open menu to its end, with the wheel over the entry named by a string key.
+    #[track_caller]
+    pub fn scroll_menu_down(&self, key: &str) {
+        let entry = self.find("Text", &self.string(key)).expect("the menu entry");
+        self.call("scroll_element", json!({ "elementHandle": entry, "deltaX": 0, "deltaY": -2000 }));
     }
 
     #[track_caller]
@@ -231,17 +265,31 @@ impl App {
     /// Makes the window as narrow as the user can (the frame's minimum, which a resize from code would pass), and returns once it is.
     #[track_caller]
     pub fn narrow(&self) {
+        self.resize(Some(MIN_WIDTH), None);
+    }
+
+    /// The same for both sides.
+    #[track_caller]
+    pub fn smallest(&self) {
+        self.resize(Some(MIN_WIDTH), Some(MIN_HEIGHT));
+    }
+
+    /// Shrinks the window to these logical px; None keeps a side.
+    #[track_caller]
+    fn resize(&self, width: Option<f32>, height: Option<f32>) {
         let hwnd = self.hwnd().expect("a window");
         let mut before = RECT::default();
         unsafe {
-            let narrowest = (MIN_WIDTH * GetDpiForWindow(hwnd) as f32 / 96.0).round() as i32;
+            let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
             GetWindowRect(hwnd, &mut before).expect("the window rect");
-            SetWindowPos(hwnd, None, 0, 0, narrowest, before.bottom - before.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE).expect("resize the window");
+            let width = width.map_or(before.right - before.left, |w| (w * scale).round() as i32);
+            let height = height.map_or(before.bottom - before.top, |h| (h * scale).round() as i32);
+            SetWindowPos(hwnd, None, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE).expect("resize the window");
         }
-        self.wait("a narrower window", |app| {
+        self.wait("a smaller window", |app| {
             let mut now = RECT::default();
             unsafe { GetWindowRect(app.hwnd()?, &mut now).ok()? };
-            (now.right - now.left < before.right - before.left).then_some(())
+            (now.right - now.left < before.right - before.left || now.bottom - now.top < before.bottom - before.top).then_some(())
         });
     }
 

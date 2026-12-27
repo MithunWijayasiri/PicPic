@@ -19,6 +19,10 @@ pub struct Inputs {
     /// Still drawn from its vector source (an SVG): editing would turn it into a raster.
     pub vector: bool,
     pub file_name: Option<String>,
+    /// A wallpaper change or restore runs on its worker.
+    pub wallpaper_busy: bool,
+    /// The settings hold a wallpaper to restore.
+    pub wallpaper_remembered: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +36,8 @@ pub struct Flags {
     pub navigate: bool,
     pub icon_strip: bool,
     pub edit_external: bool,
+    pub set_wallpaper: bool,
+    pub restore_wallpaper: bool,
 }
 
 /// The shown file changed on disk (an external editor saved it) and nothing of ours is at stake: it can be decoded again.
@@ -54,6 +60,9 @@ pub fn flags(i: &Inputs) -> Flags {
         // Fullscreen hides the strip in main.slint.
         icon_strip: enabled && i.has_icon_sizes,
         edit_external: enabled && i.has_path && !i.modified,
+        set_wallpaper: enabled && !i.wallpaper_busy,
+        // It needs no picture.
+        restore_wallpaper: i.wallpaper_remembered && !i.wallpaper_busy && !i.cropping && !i.saving,
     }
 }
 
@@ -161,7 +170,9 @@ mod tests {
                 file_info: false,
                 navigate: false,
                 icon_strip: false,
-                edit_external: false
+                edit_external: false,
+                set_wallpaper: false,
+                restore_wallpaper: false
             }
         );
         assert_eq!(title_prefix(&i, "L", "P"), None);
@@ -209,6 +220,28 @@ mod tests {
     }
 
     #[test]
+    fn set_wallpaper_needs_a_picture() {
+        assert!(flags(&file()).set_wallpaper);
+        // Pasted content has no file, but it is a picture.
+        assert!(flags(&Inputs { loaded: true, ..Inputs::default() }).set_wallpaper);
+        for i in [Inputs::default(), Inputs { cropping: true, ..file() }, Inputs { saving: true, ..file() }, Inputs { wallpaper_busy: true, ..file() }] {
+            assert!(!flags(&i).set_wallpaper);
+        }
+    }
+
+    #[test]
+    fn restore_wallpaper_needs_a_remembered_one() {
+        assert!(!flags(&file()).restore_wallpaper);
+        let remembered = Inputs { wallpaper_remembered: true, ..file() };
+        assert!(flags(&remembered).restore_wallpaper);
+        // Without a picture too.
+        assert!(flags(&Inputs { wallpaper_remembered: true, ..Inputs::default() }).restore_wallpaper);
+        for i in [Inputs { cropping: true, ..remembered.clone() }, Inputs { saving: true, ..remembered.clone() }, Inputs { wallpaper_busy: true, ..remembered }] {
+            assert!(!flags(&i).restore_wallpaper);
+        }
+    }
+
+    #[test]
     fn modified() {
         let i = Inputs { modified: true, ..file() };
         assert!(flags(&i).save_direct);
@@ -245,7 +278,9 @@ mod tests {
                 file_info: false,
                 navigate: false,
                 icon_strip: false,
-                edit_external: false
+                edit_external: false,
+                set_wallpaper: false,
+                restore_wallpaper: false
             }
         );
     }
@@ -269,7 +304,9 @@ mod tests {
                 file_info: false,
                 navigate: false,
                 icon_strip: false,
-                edit_external: false
+                edit_external: false,
+                set_wallpaper: false,
+                restore_wallpaper: false
             }
         );
         assert!(flags(&file()).open);

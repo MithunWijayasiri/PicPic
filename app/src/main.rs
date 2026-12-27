@@ -20,6 +20,7 @@ mod theme;
 mod ui_state;
 mod updates;
 mod viewport;
+mod wallpaper;
 mod win {
     pub mod clipboard;
     pub mod dialogs;
@@ -28,6 +29,7 @@ mod win {
     pub mod print;
     pub mod shell;
     pub mod toast;
+    pub mod wallpaper;
 }
 
 use slint::ComponentHandle;
@@ -185,7 +187,7 @@ fn main() -> Result<(), slint::PlatformError> {
     options::install(&ui, &strings, &updates, move || c.language_changed());
     let c = controller.clone();
     ui.window().on_close_requested(move || {
-        // Closing now would lose the edit being written: the controller closes the window once the save succeeded.
+        // Closing now would lose the edit being written, or cut a wallpaper change short: the controller closes the window once it succeeded.
         if c.defer_close() {
             return slint::CloseRequestResponse::KeepWindowShown;
         }

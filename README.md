@@ -22,6 +22,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 - Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
 - Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
 - Stays above other windows when you turn on **Always on top**.
+- Sets the picture as shown, edits included, as your desktop wallpaper (centered, tiled or stretched), and restores the wallpaper you had before.
 - Has light and dark themes and an optional checkerboard behind transparent images.
 - Speaks English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese.
 - Adds itself to the Windows **Open with** menu without changing your default apps.
@@ -33,7 +34,7 @@ You need Windows 10 version 1809 or later, 64-bit (x64).
 1. Download `PicPic-<version>-setup.exe` from the [releases page](https://github.com/MithunWijayasiri/PicPic/releases).
 2. Run it. If Windows SmartScreen warns you, click **More info**, then **Run anyway**.
 
-The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Your settings are kept.
+The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Your settings are kept, and so is a picture PicPic put on your desktop.
 
 <details>
 <summary>Portable zip</summary>
@@ -115,7 +116,7 @@ As with any download, GitHub sees your IP address. Your images and their data ar
 
 Links you click open in your browser. **Show on map** opens [openstreetmap.org](https://www.openstreetmap.org/) with the photo's GPS coordinates.
 
-Everything else stays on your PC: settings in the registry under `HKEY_CURRENT_USER\SOFTWARE\Mithun Wijayasiri\PicPic`, downloaded updates in `%LOCALAPPDATA%\PicPic\updates`, and temporary files made for printing in `%TEMP%`.
+Everything else stays on your PC: settings in the registry under `HKEY_CURRENT_USER\SOFTWARE\Mithun Wijayasiri\PicPic`, downloaded updates in `%LOCALAPPDATA%\PicPic\updates`, copies of the current and previous wallpaper in `%LOCALAPPDATA%\PicPic\wallpaper`, and temporary files made for printing in `%TEMP%`.
 
 ## Support
 

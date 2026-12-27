@@ -118,7 +118,8 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 
-  ; Only the app's own update cache, and its parent if that leaves it empty.
+  ; Only the app's own update cache, and its parent if that leaves it empty. PicPic\wallpaper stays on purpose: it may hold
+  ; the picture on the desktop.
   RMDir /r "$LOCALAPPDATA\PicPic\updates"
   RMDir "$LOCALAPPDATA\PicPic"
 

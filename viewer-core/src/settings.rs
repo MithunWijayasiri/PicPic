@@ -251,6 +251,15 @@ impl Settings {
     pub fn set_external_editor(&self, v: &str) -> std::io::Result<()> {
         self.write_str("ExternalEditor", v)
     }
+
+    /// The desktop wallpaper from before the app's last change (`app/src/wallpaper.rs` reads it); empty when there is none.
+    pub fn wallpaper_previous(&self) -> String {
+        self.string("WallpaperPrevious")
+    }
+
+    pub fn set_wallpaper_previous(&self, v: &str) -> std::io::Result<()> {
+        self.write_str("WallpaperPrevious", v)
+    }
 }
 
 /// Port of `UpdateService.CheckUpdate`: "day" = +1 day, "week" = +7 days, any other non-empty value = +1 calendar month, "" = manual only.
