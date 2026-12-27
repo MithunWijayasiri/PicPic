@@ -393,14 +393,14 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            // Previous / next, faded in while the pointer is over the picture area. They take the press, so it pans nothing.
+            // Previous / next, faded in while the pointer is over the picture area and no dialog is open. They take the press, so it pans nothing.
             for nav in [
                 { left: true, glyph: "\u{F2AA}", key: "FOOTER_TOOLBAR_IMAGE_PREVIOUS", shortcut: "Left" },
                 { left: false, glyph: "\u{F2B0}", key: "FOOTER_TOOLBAR_IMAGE_NEXT", shortcut: "Right" },
             ]: NavButton {
                 x: nav.left ? 16px : picture-area.width - self.width - 16px;
                 y: (picture-area.height - self.height) / 2;
-                opacity: AppState.navigate && !root.cropping && picture-area.has-hover ? 1 : 0;
+                opacity: AppState.navigate && !root.cropping && !root.dialog-open && picture-area.has-hover ? 1 : 0;
                 animate opacity { duration: 140ms; }
                 visible: self.opacity > 0;
                 glyph: nav.glyph;

@@ -26,9 +26,9 @@ export global Theme {
     out property <color> window-background: root.dark ? #202020 : #f3f3f3;
     // Menus and dropdowns.
     out property <color> flyout-background: root.dark ? #2c2c2c : #ffffff;
-    // Previous / next over the picture: the same in both themes.
-    out property <color> nav-button: #161616cc;
-    out property <color> nav-button-hover: #161616;
+    // Previous / next over the picture: lighter than the picture area in the dark theme, dark in the light one. The icon is white in both.
+    out property <color> nav-button: root.dark ? #2c2c2c.with-alpha(0.9) : #161616cc;
+    out property <color> nav-button-hover: root.dark ? #3a3a3a : #161616;
     out property <color> nav-button-icon: #ffffff;
     out property <color> crop-thumb-border: root.dark ? #7f7f7f : #1875c5;
     out property <color> checker-even: root.dark ? #2c2c2c : #ffffff;

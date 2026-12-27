@@ -152,6 +152,8 @@ fn a_broken_file_shows_the_error_panel() {
     let app = App::start("broken", Theme::Dark, Some(&file));
     app.wait_string("SYSTEM_LOADING_ERROR");
     app.wait_text(&file.display().to_string());
+    app.wait_title("the file name in the title", |title| title.starts_with("broken.png"));
+    app.wait_text("broken.png");
 }
 
 /// Not compared with anything: they are for people to look at. Each state is waited for, so a state that does not appear fails.
