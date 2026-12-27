@@ -26,8 +26,8 @@ Checks, same as CI (`.github/workflows/ci.yml`):
 
 ```bash
 cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features   # opens app windows; without --all-features: no end-to-end tests
 typos              # config: typos.toml
 cargo deny check   # advisories, licenses, sources: deny.toml
 cargo shear        # unused dependencies
@@ -37,7 +37,8 @@ cargo shear        # unused dependencies
 - Linux: `.claude/clippy-windows.sh -- -D warnings` instead of `cargo clippy`. Type-checks and lints everything for the Windows target, no SDK needed. Does not link or run anything: CI does.
 - Lint exception → `#[allow]` on the item with the reason in a comment, not in `Cargo.toml`.
 - Never run `cargo test -- --ignored` unasked: those tests overwrite the clipboard and put a file in the recycle bin.
-- UI change → needs a look at the running app in light and dark. Cannot run it → tell the user exactly what to check.
+- End-to-end tests: `app/tests/e2e/`, real exe in a private registry key and temp folder. Never let one use the clipboard, delete a file through the app or open a native dialog.
+- UI change → needs a look at the running app in light and dark. Cannot run it → look at the `screenshots` artifact of the PR's CI run, and tell the user what it does not show. New UI state → add a screenshot of it to `app/tests/e2e/main.rs`.
 
 ## Code
 

@@ -3,6 +3,8 @@
 mod controller;
 mod crop;
 mod document;
+#[cfg(feature = "e2e")]
+mod e2e;
 mod feed;
 mod file_info;
 mod fonts;
@@ -99,6 +101,8 @@ pub(crate) fn choose_theme(ui: &MainWindow, setting: ThemeSetting) {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    #[cfg(feature = "e2e")]
+    e2e::redirect_registry();
     if install::run_setup_action() {
         return Ok(());
     }
