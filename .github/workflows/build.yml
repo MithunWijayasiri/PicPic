@@ -187,14 +187,39 @@ jobs:
 
       # archive: false: each download is the file itself, not a zip around it. The artifact takes the file's name.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: setup
         with:
           path: ${{ env.SETUP }}
           archive: false
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: portable
         with:
           path: ${{ env.PORTABLE }}
           archive: false
           if-no-files-found: error
           retention-days: 14
+
+      - name: Download links
+        env:
+          # Read from the environment, never pasted into the script: a branch name can hold code.
+          # A pull request run has a temporary merge commit and ref: name the branch and its commit instead.
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          SETUP_URL: ${{ steps.setup.outputs.artifact-url }}
+          PORTABLE_URL: ${{ steps.portable.outputs.artifact-url }}
+        run: |
+          # Escaped: a branch name may hold Markdown characters.
+          $source = "$($env:BRANCH -replace '([\\`*_\[\]<>|~])', '\$1'), $($env:COMMIT.Substring(0, 7))"
+          $setupSize = '{0:N0} MB' -f ((Get-Item $env:SETUP).Length / 1MB)
+          $portableSize = '{0:N0} MB' -f ((Get-Item $env:PORTABLE).Length / 1MB)
+          @"
+          ### PicPic $env:VERSION test build
+          | Download | Size |
+          | --- | --- |
+          | [PicPic $env:VERSION Setup ($source)]($env:SETUP_URL) | $setupSize |
+          | [PicPic $env:VERSION Portable ($source)]($env:PORTABLE_URL) | $portableSize |
+
+          Not signed. Sign in to GitHub to download. Kept for 14 days.
+          "@ >> $env:GITHUB_STEP_SUMMARY
