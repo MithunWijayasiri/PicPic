@@ -191,12 +191,9 @@ impl App {
 
     /// TEMPORARY: opens the menu at several window heights and prints what happens, for a failure that only CI has.
     pub fn diagnose_menu(&self) {
-        for height in [None, Some(640.0), Some(560.0), Some(520.0), Some(480.0), Some(440.0), Some(400.0)] {
-            if let Some(height) = height {
-                if self.window_rect().is_none_or(|r| r.bottom - r.top <= height as i32) {
-                    continue;
-                }
-                self.resize(None, Some(height));
+        for (width, height) in [(None, None), (Some(1000.0), None), (Some(900.0), None), (Some(MIN_WIDTH), None), (None, Some(MIN_HEIGHT))] {
+            if width.is_some() || height.is_some() {
+                self.resize(width, height);
             }
             std::thread::sleep(Duration::from_millis(500));
             for attempt in ["click", "click again", "default action"] {
