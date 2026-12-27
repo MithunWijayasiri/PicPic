@@ -14,7 +14,7 @@ Guide to what the code does not show. Look up dependencies and structure in the 
 
 ## Build and test
 
-Needs Windows, Rust stable MSVC, Visual Studio Build Tools with the C++ workload.
+Needs Windows, rustup (version from `rust-toolchain.toml`), Visual Studio Build Tools with the C++ workload.
 
 ```bash
 cargo build
@@ -22,7 +22,20 @@ cargo test -p <crate> <filter>
 cargo run -p imageviewer -- <image path>
 ```
 
+Checks, same as CI (`.github/workflows/ci.yml`):
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+typos              # config: typos.toml
+cargo deny check   # advisories, licenses, sources: deny.toml
+cargo shear        # unused dependencies
+```
+
 - Linux (cloud sessions): the app and its tests do not run there. Say what was not run on Windows; never report it as verified.
+- Linux: `.claude/clippy-windows.sh -- -D warnings` instead of `cargo clippy`. Type-checks and lints everything for the Windows target, no SDK needed. Does not link or run anything: CI does.
+- Lint exception → `#[allow]` on the item with the reason in a comment, not in `Cargo.toml`.
 - Never run `cargo test -- --ignored` unasked: those tests overwrite the clipboard and put a file in the recycle bin.
 - UI change → needs a look at the running app in light and dark. Cannot run it → tell the user exactly what to check.
 
