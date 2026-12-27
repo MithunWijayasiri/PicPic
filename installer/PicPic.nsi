@@ -81,7 +81,7 @@ Section "Install"
   File "${SRCDIR}\PicPic.exe"
   File "${SRCDIR}\*.dll"
   ; The icon font is embedded in the exe: MIT asks for its notice to ship with it.
-  File "${__FILEDIR__}\..\app\assets\FluentSystemIcons-LICENSE.txt"
+  File "..\app\assets\FluentSystemIcons-LICENSE.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   CreateShortcut "$SMPROGRAMS\PicPic.lnk" "$INSTDIR\PicPic.exe"
