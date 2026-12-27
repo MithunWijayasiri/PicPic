@@ -161,7 +161,7 @@ export component MenuFlyout inherits Rectangle {
                 y: list.y - list.content-y * list.height / list.content-height;
                 width: 2px;
                 height: list.height * list.height / list.content-height;
-                border-radius: 1px;
+                border-radius: self.width / 2;
                 background: Theme.text-disabled;
             }
         }

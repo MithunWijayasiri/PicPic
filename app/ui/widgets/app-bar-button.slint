@@ -31,7 +31,7 @@ export component AppBarButton inherits Rectangle {
 
     width: 36px;
     height: 36px;
-    border-radius: 5px;
+    border-radius: Theme.bar-button-radius;
     background: root.enabled && touch.pressed ? Theme.title-button-pressed : (root.enabled && touch.has-hover) || root.active ? Theme.title-button-hover : transparent;
     accessible-role: button;
     accessible-label: root.label;

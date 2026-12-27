@@ -14,7 +14,7 @@ export component NavButton inherits Rectangle {
 
     width: 44px;
     height: 44px;
-    border-radius: 22px;
+    border-radius: self.width / 2;
     background: touch.has-hover ? Theme.nav-button-hover : Theme.nav-button;
     accessible-role: button;
     accessible-label: root.label;
