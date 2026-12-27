@@ -35,7 +35,8 @@ fn lock(folder: &Path) -> Result<File> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let file = File::options().create(true).append(true).open(&path)?;
+        // Windows refuses to lock a file opened only to append.
+        let file = File::options().read(true).write(true).create(true).truncate(false).open(&path)?;
         file.lock()?;
         Ok(file)
     };
@@ -253,6 +254,17 @@ impl Desktop for Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lock_keeps_others_out_until_it_is_dropped() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join("PicPic").join("wallpaper");
+        let held = lock(&folder).expect("lock");
+        let other = File::options().read(true).write(true).open(folder.with_extension("lock")).expect("open the lock file");
+        assert!(other.try_lock().is_err());
+        drop(held);
+        other.try_lock().expect("free again");
+    }
 
     /// Reads only: no test changes the machine's wallpaper.
     #[test]
