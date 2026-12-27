@@ -12,8 +12,10 @@ use image::{Rgba, RgbaImage};
 use serde_json::{Value, json};
 use viewer_core::culture::Strings;
 use viewer_core::settings::{APP_KEY, Settings, Theme};
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
-use windows::Win32::Graphics::Gdi::{BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, MONITOR_DEFAULTTONULL, MonitorFromPoint, ReleaseDC, SelectObject,
+};
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClientRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT};
 use windows::core::BOOL;
@@ -211,6 +213,20 @@ impl App {
         search.found
     }
 
+    /// Whether the whole client area is on a screen: `capture` has no pixels for the rest.
+    fn on_screen(&self) -> bool {
+        let Some(hwnd) = self.hwnd() else { return false };
+        let mut rect = RECT::default();
+        if unsafe { GetClientRect(hwnd, &mut rect) }.is_err() {
+            return false;
+        }
+        let (right, bottom) = (rect.right - 1, rect.bottom - 1);
+        [(0, 0), (right, 0), (0, bottom), (right, bottom)].into_iter().all(|(x, y)| {
+            let mut corner = POINT { x, y };
+            unsafe { ClientToScreen(hwnd, &mut corner).as_bool() && !MonitorFromPoint(corner, MONITOR_DEFAULTTONULL).is_invalid() }
+        })
+    }
+
     /// The window's client area, title bar included, as Windows composes it: the pixels on screen, not a second rendering by Slint.
     pub fn capture(&self) -> Option<RgbaImage> {
         let hwnd = self.hwnd()?;
@@ -254,6 +270,7 @@ impl App {
     /// Saves the window as `<state>.png` once it is painted and stopped changing (animations over).
     #[track_caller]
     pub fn screenshot(&self, state: &str) {
+        assert!(self.on_screen(), "the window does not fit on the screen: the screenshot would be cut off");
         let mut last = (RgbaImage::default(), Instant::now());
         let settled = self.wait("the window to stop changing", |app| {
             let image = app.capture()?;

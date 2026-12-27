@@ -59,6 +59,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The runner's 1024x768 is smaller than the app's window: the screenshots would be cut off.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
       # All features: includes the end-to-end tests. No fail-fast: the screenshots are taken even when an earlier test failed.
       - run: cargo test --workspace --all-features --locked --no-fail-fast
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
