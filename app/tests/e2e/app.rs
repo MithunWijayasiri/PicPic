@@ -25,6 +25,8 @@ use winreg::enums::HKEY_CURRENT_USER;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(25);
+/// The window's minimum width in logical px, as `frame.rs` sets it.
+const MIN_WIDTH: f32 = 768.0;
 /// Parent of the private registry keys, one per running app.
 const REGISTRY_PARENT: &str = r"SOFTWARE\PicPic E2E Tests";
 const LANGUAGE: &str = "en-US";
@@ -71,7 +73,6 @@ impl App {
             .env("SLINT_MCP_PORT", port.to_string())
             .env_remove("SLINT_BACKEND")
             .env("PICPIC_E2E_HKCU", &registry)
-            .env("PICPIC_TRACE", "1")
             // The downloaded updates live there.
             .env("LOCALAPPDATA", data.path())
             .stdin(Stdio::null())
@@ -194,27 +195,18 @@ impl App {
         unsafe { ClientToScreen(hwnd, &mut point).ok().ok()? };
         // Screen coordinates, x in the low word.
         let lparam = (point.x as u16 as u32 | (point.y as u16 as u32) << 16) as i32 as isize;
-        let code = unsafe { SendMessageW(hwnd, WM_NCHITTEST, None, Some(LPARAM(lparam))) }.0 as u32;
-        let mut client = RECT::default();
-        unsafe { GetClientRect(hwnd, &mut client).ok()? };
-        let line = format!(
-            "DIAG hit {code} at screen {},{}: element {} {}, scale {scale}, client {}x{}",
-            point.x, point.y, properties["absolutePosition"], properties["size"], client.right, client.bottom
-        );
-        if code != 1 {
-            eprintln!("{line}");
-        }
-        Some(code)
+        Some(unsafe { SendMessageW(hwnd, WM_NCHITTEST, None, Some(LPARAM(lparam))) }.0 as u32)
     }
 
-    /// Makes the window as narrow as it lets itself be made, and returns once it is.
+    /// Makes the window as narrow as the user can (the frame's minimum, which a resize from code would pass), and returns once it is.
     #[track_caller]
     pub fn narrow(&self) {
         let hwnd = self.hwnd().expect("a window");
         let mut before = RECT::default();
         unsafe {
+            let narrowest = (MIN_WIDTH * GetDpiForWindow(hwnd) as f32 / 96.0).round() as i32;
             GetWindowRect(hwnd, &mut before).expect("the window rect");
-            SetWindowPos(hwnd, None, 0, 0, 1, before.bottom - before.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE).expect("resize the window");
+            SetWindowPos(hwnd, None, 0, 0, narrowest, before.bottom - before.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE).expect("resize the window");
         }
         self.wait("a narrower window", |app| {
             let mut now = RECT::default();
@@ -260,17 +252,7 @@ impl App {
 
     #[track_caller]
     pub fn wait_shown(&self, what: &str, condition: impl Fn(&Shown) -> bool) -> Shown {
-        let mut last = None;
-        self.wait(what, |app| {
-            let image = app.capture();
-            let shown = image.as_ref().and_then(Shown::find);
-            let now = format!("window {:?}, picture {shown:?}", image.map(|i| i.dimensions()));
-            if last.as_ref() != Some(&now) {
-                eprintln!("DIAG {now}");
-                last = Some(now);
-            }
-            shown.filter(&condition)
-        })
+        self.wait(what, |app| Shown::find(&app.capture()?).filter(&condition))
     }
 
     /// Title of the native window: empty while there is none.
@@ -361,20 +343,9 @@ impl App {
     pub fn screenshot(&self, state: &str) {
         assert!(self.on_screen(), "the window does not fit on the screen: the screenshot would be cut off");
         let mut last = (RgbaImage::default(), Instant::now());
-        let mut changes = 0;
-        let settled = self.wait("the window to stop changing", |app| {
+        let settled = self.wait(&format!("the window to stop changing for {state}"), |app| {
             let image = app.capture()?;
             if image != last.0 {
-                changes += 1;
-                if changes < 8 || changes % 50 == 0 {
-                    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
-                    if image.dimensions() == last.0.dimensions() {
-                        for (x, y, _) in image.enumerate_pixels().filter(|(x, y, p)| *p != last.0.get_pixel(*x, *y)) {
-                            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
-                        }
-                    }
-                    eprintln!("DIAG {state}: change {changes}, {:?}, differs in {x0},{y0}..{x1},{y1}", image.dimensions());
-                }
                 last = (image, Instant::now());
                 return None;
             }

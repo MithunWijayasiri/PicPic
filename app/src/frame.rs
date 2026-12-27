@@ -230,10 +230,7 @@ fn copy_bar_buttons(ui: &MainWindow) {
             width: r.width,
             height: r.height,
         })
-        .collect::<Vec<_>>();
-    if std::env::var_os("PICPIC_TRACE").is_some() {
-        eprintln!("DIAG bar buttons {:?}", buttons.iter().map(|r| (r.x, r.y, r.width)).collect::<Vec<_>>());
-    }
+        .collect();
     BAR_BUTTONS.set(buttons);
 }
 

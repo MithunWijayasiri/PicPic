@@ -272,12 +272,14 @@ export component MainWindow inherits Window {
                 position-text: root.position-text;
                 menu-room: root.height - root.title-bar-height - 8px;
             }
-            // Content row: the picture area, and the info pane beside it.
-            HorizontalLayout {
+            // Content row: the picture area, and the info pane beside it. Placed by hand: in a layout the pane would change the window's
+            // minimum width, and on Windows winit grows this frameless window by a caption's height each time a size limit changes.
+            Rectangle {
             vertical-stretch: 1;
             // Its hover, which its children share, shows previous / next.
             picture-area := TouchArea {
-            horizontal-stretch: 1;
+            x: 0px;
+            width: parent.width - info-slot.width;
             image-view := ImageView {
                 source: root.view-source;
                 img-x: root.view-x;
@@ -420,7 +422,8 @@ export component MainWindow inherits Window {
             }
             }
             // Slides in beside the picture, which shrinks with it.
-            Rectangle {
+            info-slot := Rectangle {
+                x: parent.width - self.width;
                 // Animated as a fraction: animating a position itself made the pane trail behind the edge while the window was resized.
                 property <float> shown: AppState.info-open ? 1 : 0;
                 animate shown { duration: 200ms; easing: ease-out; }
