@@ -288,16 +288,7 @@
   <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
     <value>Fondo de pantalla: estirado</value>
   </data>
-  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
-    <value>Restaurar el fondo anterior</value>
-  </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Lo sentimos, no se pudo establecer el fondo de pantalla</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
-    <value>Lo sentimos, no se pudo restaurar el fondo de pantalla anterior</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>No se ha podido restaurar por completo el fondo de escritorio anterior</value>
   </data>
 </root>

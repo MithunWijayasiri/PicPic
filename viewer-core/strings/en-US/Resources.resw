@@ -288,16 +288,7 @@
   <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
     <value>Set as wallpaper: stretched</value>
   </data>
-  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
-    <value>Restore previous wallpaper</value>
-  </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Sorry, the wallpaper could not be set</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
-    <value>Sorry, the previous wallpaper could not be restored</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>The previous wallpaper could not be fully restored</value>
   </data>
 </root>

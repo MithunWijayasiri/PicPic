@@ -288,16 +288,7 @@
   <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
     <value>Fond d'écran : étiré</value>
   </data>
-  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
-    <value>Restaurer le fond d'écran précédent</value>
-  </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Désolé, impossible de définir le fond d'écran</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
-    <value>Désolé, impossible de restaurer le fond d'écran précédent</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Le fond d'écran précédent n'a pas pu être entièrement restauré</value>
   </data>
 </root>

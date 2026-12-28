@@ -30,7 +30,6 @@ export global Commands {
     callback wallpaper-center();
     callback wallpaper-tile();
     callback wallpaper-stretch();
-    callback wallpaper-restore();
 }
 
 // Command availability, set from Rust (ui_state::flags).
@@ -43,8 +42,6 @@ export global AppState {
     in property <bool> paste: true;
     in property <bool> file-info;
     in property <bool> edit-external;
-    in property <bool> set-wallpaper;
-    in property <bool> restore-wallpaper;
     // The file information pane is open (the C# SplitView.IsPaneOpen).
     in-out property <bool> info-open;
     in property <bool> navigate;

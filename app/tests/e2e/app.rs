@@ -55,7 +55,6 @@ pub struct App {
     root: Value,
     strings: Strings,
     registry: String,
-    settings: Settings,
     data: tempfile::TempDir,
     _one_app: MutexGuard<'static, ()>,
 }
@@ -93,7 +92,6 @@ impl App {
             root: Value::Null,
             strings: Strings::load(LANGUAGE),
             registry,
-            settings,
             data,
             _one_app: one_app,
         };
@@ -131,11 +129,6 @@ impl App {
     #[track_caller]
     fn call(&self, tool: &str, arguments: Value) -> Value {
         self.try_call(tool, arguments).unwrap_or_else(|e| panic!("{tool}: {e}"))
-    }
-
-    /// The app's settings, in its private registry key.
-    pub fn settings(&self) -> &Settings {
-        &self.settings
     }
 
     /// The app's `LOCALAPPDATA`.

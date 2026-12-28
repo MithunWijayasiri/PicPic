@@ -393,16 +393,7 @@
   <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
     <value>Papel de parede: esticado</value>
   </data>
-  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
-    <value>Restaurar o papel de parede anterior</value>
-  </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Desculpe, não foi possível definir o papel de parede</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
-    <value>Desculpe, não foi possível restaurar o papel de parede anterior</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Não foi possível restaurar totalmente o papel de parede anterior</value>
   </data>
 </root>

@@ -41,6 +41,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2022 Dragon, 2026 Mithun Wijayas
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_COMPONENTS
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !insertmacro MUI_LANGUAGE "English"
@@ -111,7 +112,8 @@ Section "Install"
   ${EndIf}
 SectionEnd
 
-Section "Uninstall"
+Section "un.PicPic"
+  SectionIn RO
   ExecWait '"$INSTDIR\PicPic.exe" --unregister'
 
   Delete "$SMPROGRAMS\PicPic.lnk"
@@ -123,11 +125,16 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 
-  ; Only the app's own update cache, and its parent if that leaves it empty. PicPic\wallpaper stays on purpose: it may hold
-  ; the picture on the desktop.
+  ; Only the app's own update cache, and its parent if that leaves it empty.
   RMDir /r "$LOCALAPPDATA\PicPic\updates"
   RMDir "$LOCALAPPDATA\PicPic"
 
   ; Settings under Software\Mithun Wijayasiri\PicPic are kept on purpose.
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+SectionEnd
+
+; Unticked: the picture on the desktop may be this file. A silent uninstall keeps it too.
+Section /o "un.Saved wallpaper"
+  RMDir /r "$LOCALAPPDATA\PicPic\wallpaper"
+  RMDir "$LOCALAPPDATA\PicPic"
 SectionEnd

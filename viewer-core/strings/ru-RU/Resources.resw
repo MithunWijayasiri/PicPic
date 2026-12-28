@@ -288,16 +288,7 @@
   <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
     <value>Фон рабочего стола: растянуть</value>
   </data>
-  <data name="MENU_WALLPAPER_RESTORE" xml:space="preserve">
-    <value>Вернуть прежний фон</value>
-  </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Не удалось установить фон рабочего стола</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_ERROR" xml:space="preserve">
-    <value>Не удалось восстановить прежний фон рабочего стола</value>
-  </data>
-  <data name="SYSTEM_WALLPAPER_RESTORE_PARTIAL" xml:space="preserve">
-    <value>Не удалось полностью восстановить предыдущие обои</value>
   </data>
 </root>

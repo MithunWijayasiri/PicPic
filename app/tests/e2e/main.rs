@@ -197,27 +197,26 @@ fn a_broken_file_shows_the_error_panel() {
     app.wait_text("broken.png");
 }
 
-/// The copies the app made for the desktop (a stand-in here, never the machine's).
+/// The files the app wrote for the desktop. Under a test it does not hand them to Windows.
 fn wallpapers(app: &App) -> Vec<PathBuf> {
     let folder = app.local_data().join("PicPic").join("wallpaper");
     std::fs::read_dir(folder).map(|d| d.filter_map(|e| Some(e.ok()?.path())).collect()).unwrap_or_default()
 }
 
-/// Chooses an entry of the menu until `done`: an entry is off while the wallpaper change before it still runs.
-fn choose(app: &App, key: &str, done: impl Fn(&App) -> bool) {
-    app.open_menu(key);
-    app.wait(&format!("{key} to have its effect"), |app| {
-        app.click_entry(key);
-        done(app).then_some(())
-    });
-}
-
-fn remembers_a_wallpaper(app: &App) -> bool {
-    !app.settings().wallpaper_previous().is_empty()
+/// Waits for one complete wallpaper file, other than `old`, and returns it with its picture.
+#[track_caller]
+fn wait_wallpaper(app: &App, old: Option<&PathBuf>) -> (PathBuf, image::RgbaImage) {
+    app.wait("a new wallpaper file, and only it", |app| {
+        let [file] = &wallpapers(app)[..] else { return None };
+        if Some(file) == old {
+            return None;
+        }
+        Some((file.clone(), image::open(file).ok()?.to_rgba8()))
+    })
 }
 
 #[test]
-fn sets_the_shown_picture_as_wallpaper_and_restores() {
+fn sets_the_shown_picture_as_wallpaper() {
     let pictures = Pictures::new();
     let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
     let app = App::start("wallpaper", Theme::Dark, Some(&file));
@@ -225,18 +224,17 @@ fn sets_the_shown_picture_as_wallpaper_and_restores() {
     app.press(&[ALT], RIGHT);
     let rotated = [2, 0, 3, 1];
     app.wait_shown("the rotated picture", |shown| shown.quarters == rotated);
-    assert!(!remembers_a_wallpaper(&app));
 
-    choose(&app, "MENU_WALLPAPER_CENTER", remembers_a_wallpaper);
-    let written = wallpapers(&app);
-    assert_eq!(written.len(), 1, "{written:?}");
+    app.open_menu("MENU_WALLPAPER_CENTER");
+    app.click_entry("MENU_WALLPAPER_CENTER");
+    let (first, copy) = wait_wallpaper(&app, None);
     // As shown, though not saved.
-    let copy = image::open(&written[0]).expect("open the wallpaper copy").to_rgba8();
     assert_eq!(Shown::find(&copy), Some(Shown { width: 200, height: 320, quarters: rotated }));
 
-    choose(&app, "MENU_WALLPAPER_RESTORE", |app| !remembers_a_wallpaper(app));
-    // The stand-in had a plain color: the copy is no longer used.
-    app.wait("the copy to be deleted", |app| wallpapers(app).is_empty().then_some(()));
+    // The next one replaces it.
+    app.open_menu("MENU_WALLPAPER_TILE");
+    app.click_entry("MENU_WALLPAPER_TILE");
+    wait_wallpaper(&app, Some(&first));
 }
 
 #[test]
@@ -251,7 +249,6 @@ fn a_wallpaper_that_cannot_be_written_shows_an_error() {
     app.open_menu("MENU_WALLPAPER_STRETCH");
     app.click_entry("MENU_WALLPAPER_STRETCH");
     app.wait_string("SYSTEM_WALLPAPER_ERROR");
-    assert!(!remembers_a_wallpaper(&app));
 }
 
 /// At the smallest window the menu is shorter than its entries: it scrolls to them.
@@ -266,7 +263,7 @@ fn wallpaper_entries_are_reachable_in_the_smallest_window() {
     app.scroll_menu_down("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
     app.wait("the entry to take the click", |app| {
         app.click_entry("MENU_WALLPAPER_TILE");
-        remembers_a_wallpaper(app).then_some(())
+        (!wallpapers(app).is_empty()).then_some(())
     });
 }
 
@@ -327,31 +324,24 @@ fn screenshots(prefix: &str, theme: Theme) {
     app.press(&[], RIGHT);
     app.wait_shown("the picture again", |_| true);
 
-    // With something to restore, every wallpaper entry is on.
-    choose(&app, "MENU_WALLPAPER_STRETCH", remembers_a_wallpaper);
-    app.open_menu("MENU_WALLPAPER_RESTORE");
-    shot("10-menu-restore");
-    app.press(&[], ESCAPE);
-    app.wait_string_gone("MENU_WALLPAPER_RESTORE");
-
     app.press(&[], F11);
     app.wait_button_gone("FOOTER_TOOLBAR_MENU");
-    shot("11-fullscreen");
+    shot("10-fullscreen");
     app.press(&[], F11);
     app.wait("the title bar", |app| app.hit_button("FOOTER_TOOLBAR_MENU"));
 
     app.narrow();
-    shot("12-minimum-width");
+    shot("11-minimum-width");
 
     app.click(PIN);
     app.wait_topmost(PIN, true);
-    shot("13-always-on-top");
+    shot("12-always-on-top");
 
     // The menu scrolls here: its end holds the wallpaper entries.
     app.smallest();
     app.open_menu("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
     app.scroll_menu_down("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
-    shot("14-menu-smallest-window");
+    shot("13-menu-smallest-window");
 }
 
 #[test]

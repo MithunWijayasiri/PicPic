@@ -187,9 +187,6 @@ impl Document {
             has_icon_sizes: picture.is_some_and(Picture::has_icon_sizes),
             vector: picture.is_some_and(|p| p.vector().is_some()),
             file_name: self.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()),
-            // Not the document's: the controller fills them.
-            wallpaper_busy: false,
-            wallpaper_remembered: false,
         }
     }
 }

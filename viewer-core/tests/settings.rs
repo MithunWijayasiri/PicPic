@@ -69,7 +69,6 @@ fn defaults_on_an_empty_key() {
     assert_eq!(s.webp_quality(), 80);
     assert_eq!(s.file_assoc_stamp(), "");
     assert!(!s.checkerboard());
-    assert_eq!(s.wallpaper_previous(), "");
 }
 
 #[test]
@@ -89,7 +88,6 @@ fn round_trip_every_value() {
     s.set_webp_quality(66).unwrap();
     s.set_checkerboard(true).unwrap();
     s.set_file_assoc_stamp(r"1|C:\app.exe").unwrap();
-    s.set_wallpaper_previous(r#"{"position":4}"#).unwrap();
 
     assert_eq!(s.theme(), Theme::Dark);
     assert_eq!(s.pos_x(), Some(-1920));
@@ -104,7 +102,6 @@ fn round_trip_every_value() {
     assert_eq!(s.webp_quality(), 66);
     assert!(s.checkerboard());
     assert_eq!(s.file_assoc_stamp(), r"1|C:\app.exe");
-    assert_eq!(s.wallpaper_previous(), r#"{"position":4}"#);
 
     s.set_pos_x(None).unwrap();
     assert_eq!(s.pos_x(), None);

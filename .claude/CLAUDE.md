@@ -39,7 +39,7 @@ pwsh licenses/generate.ps1   # must leave THIRD-PARTY-NOTICES.txt unchanged
 - Linux: `.claude/clippy-windows.sh -- -D warnings` instead of `cargo clippy`. Type-checks and lints everything for the Windows target, no SDK needed. Does not link or run anything: CI does.
 - Lint exception → `#[allow]` on the item with the reason in a comment, not in `Cargo.toml`.
 - Never run `cargo test -- --ignored` unasked: those tests overwrite the clipboard and put a file in the recycle bin.
-- End-to-end tests: `app/tests/e2e/`, real exe in a private registry key and temp folder. Never let one use the clipboard, delete a file through the app or open a native dialog. They get a stand-in desktop (`app/src/e2e.rs`): no test changes the wallpaper, and one that does is `#[ignore]`.
+- End-to-end tests: `app/tests/e2e/`, real exe in a private registry key and temp folder. Never let one use the clipboard, delete a file through the app or open a native dialog. Under a test the app writes the wallpaper file but does not hand it to Windows (`app/src/win/wallpaper.rs`): no test changes the wallpaper, and one that does is `#[ignore]`.
 - UI change → needs a look at the running app in light and dark. Cannot run it → look at the `screenshots` artifact of the PR's CI run, and tell the user what it does not show. New UI state → add a screenshot of it to `app/tests/e2e/main.rs`.
 
 ## Code
