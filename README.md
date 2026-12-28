@@ -135,7 +135,7 @@ PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer)
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
 - [NSIS](https://nsis.sourceforge.io/): installer
 
-Their licenses are listed in the app under **About > Third-party licenses**.
+Their licenses are listed in the app under **About > Third-party licenses**, and their texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ## License
 

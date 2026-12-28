@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - installer/**
+      - LICENSE
+      - THIRD-PARTY-NOTICES.txt
       - .github/workflows/build.yml
 
 permissions:
@@ -76,7 +78,7 @@ jobs:
           & $env:MAKENSIS /V3 "/DVERSION=$env:VERSION" "/DSRCDIR=$env:APP_DIR" "/DOUTFILE=$env:SETUP" installer\PicPic.nsi
 
       - name: Build the portable zip
-        run: Compress-Archive -Path "$env:APP_DIR\*", LICENSE, app\assets\FluentSystemIcons-LICENSE.txt -DestinationPath $env:PORTABLE
+        run: Compress-Archive -Path "$env:APP_DIR\*", LICENSE, THIRD-PARTY-NOTICES.txt, app\assets\FluentSystemIcons-LICENSE.txt -DestinationPath $env:PORTABLE
 
       - name: Smoke test
         timeout-minutes: 5
@@ -163,6 +165,7 @@ jobs:
           $bitmap.Save($picture, [System.Drawing.Imaging.ImageFormat]::Png)
           $bitmap.Dispose()
           $files = (Get-ChildItem $env:APP_DIR).Name
+          $licenses = 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'FluentSystemIcons-LICENSE.txt'
 
           $install = "$env:LOCALAPPDATA\Programs\PicPic"
           $exe = "$install\PicPic.exe"
@@ -175,7 +178,7 @@ jobs:
 
           "--- Install"
           Invoke-Setup $env:SETUP
-          foreach ($file in @($files) + 'FluentSystemIcons-LICENSE.txt', 'Uninstall.exe') {
+          foreach ($file in @($files) + $licenses + 'Uninstall.exe') {
             Check (Test-Path "$install\$file") "installed $file"
           }
           Check (Test-Path $shortcut) "Start menu shortcut"
@@ -212,7 +215,7 @@ jobs:
           "--- Portable zip"
           $portable = "$env:RUNNER_TEMP\portable"
           Expand-Archive $env:PORTABLE $portable
-          foreach ($file in @($files) + 'LICENSE', 'FluentSystemIcons-LICENSE.txt') {
+          foreach ($file in @($files) + $licenses) {
             Check (Test-Path "$portable\$file") "unzipped $file"
           }
           Stop-App (Start-App "$portable\PicPic.exe")

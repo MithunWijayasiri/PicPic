@@ -1,5 +1,5 @@
 [files]
-extend-exclude = ["patches/", "viewer-core/strings/*", "!viewer-core/strings/en-US"]
+extend-exclude = ["patches/", "THIRD-PARTY-NOTICES.txt", "viewer-core/strings/*", "!viewer-core/strings/en-US"]
 
 [default]
 # Win32 constants: FO_DELETE, FOF_SILENT, TME_LEAVE

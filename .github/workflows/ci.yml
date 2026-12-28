@@ -25,7 +25,8 @@ jobs:
       - run: rustup toolchain install
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-deny,cargo-shear,typos
+          # cargo-about: same version as in licenses/generate.ps1.
+          tool: cargo-about@0.9.3,cargo-deny,cargo-shear,typos
       # Each check runs even when an earlier one failed: one push shows every problem.
       - run: cargo fmt --check
       - run: typos
@@ -34,6 +35,11 @@ jobs:
         if: ${{ !cancelled() }}
       - run: cargo shear
         if: ${{ !cancelled() }}
+      - name: Third-party notices are current
+        if: ${{ !cancelled() }}
+        run: |
+          pwsh licenses/generate.ps1
+          git diff --exit-code --stat THIRD-PARTY-NOTICES.txt
       - name: actionlint
         if: ${{ !cancelled() }}
         # Dependabot skips docker:// images: update tag and digest by hand.
