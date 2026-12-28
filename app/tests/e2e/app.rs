@@ -22,7 +22,7 @@ use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindo
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, PW_RENDERFULLCONTENT, SW_MAXIMIZE, SW_MINIMIZE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
-    SendMessageW, SetWindowPos, ShowWindow, WM_NCHITTEST, WS_EX_TOPMOST,
+    SendMessageW, SetWindowPos, ShowWindow, WM_NCHITTEST, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::core::BOOL;
 use winreg::RegKey;
@@ -127,7 +127,7 @@ impl Process {
         self.child.try_wait().expect("the state of the process")
     }
 
-    /// Its visible window.
+    /// Its visible window. Winit's hidden helper counts as visible too and comes first once the real one is minimized, but it is a tool window.
     fn hwnd(&self) -> Option<HWND> {
         struct Search {
             pid: u32,
@@ -138,7 +138,8 @@ impl Process {
                 let search = &mut *(search.0 as *mut Search);
                 let mut pid = 0;
                 GetWindowThreadProcessId(hwnd, Some(&mut pid));
-                if pid == search.pid && IsWindowVisible(hwnd).as_bool() {
+                let tool = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0;
+                if pid == search.pid && !tool && IsWindowVisible(hwnd).as_bool() {
                     search.found = Some(hwnd);
                 }
                 search.found.is_none().into()
