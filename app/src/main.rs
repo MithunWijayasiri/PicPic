@@ -13,6 +13,7 @@ mod geometry;
 mod hit_test;
 mod image_host;
 mod install;
+mod jobs;
 mod launch;
 mod options;
 mod overlay;
@@ -225,6 +226,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let result = ui.run();
     // The wizard is modeless and runs in this process: closing the viewer must not close it.
     win::photo_print::wait_for_wizard();
+    controller.finish_wallpaper();
     win::toast::clear();
     result
 }

@@ -20,6 +20,7 @@ use crate::crop::{self, Handle, Sel};
 use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver, Source, Stamp, frame_delay, next_icon_index, quality_for, reveal_offset, save_route, stamp};
 use crate::file_info;
 use crate::image_host::{ImageHost, buffer_of};
+use crate::jobs::Jobs;
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell, wallpaper};
 use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, window_title};
 use windows::Win32::Foundation::HWND;
@@ -80,6 +81,8 @@ pub struct Controller {
     /// Direction of the last navigation: the preload goes the same way.
     backward: Cell<bool>,
     saver: Saver,
+    /// Wallpaper changes, in the order chosen.
+    wallpaper_jobs: Jobs,
     /// The window was asked to close during a save: it closes once the save succeeded.
     close_pending: Cell<bool>,
     /// A Save As dialog or the shell's recycle UI is up (`SavingProcess` in 1.x): a second save or delete queued meanwhile is dropped.
@@ -105,6 +108,7 @@ impl Controller {
             disk_stamp: Cell::new(None),
             backward: Cell::new(false),
             saver: Saver::new(),
+            wallpaper_jobs: Jobs::default(),
             close_pending: Cell::new(false),
             modal: Cell::new(false),
             strings,
@@ -979,7 +983,7 @@ impl Controller {
             doc.picture.as_ref().filter(|_| allowed).map(|p| p.current().clone())
         };
         let Some(pixels) = pixels else { return };
-        std::thread::spawn(move || {
+        self.wallpaper_jobs.run(move || {
             let Err(e) = wallpaper::set(&pixels, position) else { return };
             eprintln!("cannot set the wallpaper: {e}");
             // Fails only once the event loop is gone: nothing left to show the error in.
@@ -989,6 +993,12 @@ impl Controller {
                 }
             });
         });
+    }
+
+    /// After the event loop: a wallpaper chosen just before closing is still set.
+    pub fn finish_wallpaper(&self) {
+        // Messages are pumped, so that nothing Windows sends us meanwhile can hang the change.
+        self.wallpaper_jobs.wait(|| print::pump_messages(50));
     }
 
     /// Stops the frame timer: new load, crop start, window close.

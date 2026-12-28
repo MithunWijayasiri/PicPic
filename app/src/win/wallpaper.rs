@@ -3,7 +3,6 @@
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use image::RgbaImage;
@@ -18,11 +17,9 @@ fn text<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
-/// Puts `pixels` on every monitor. Call it from a worker thread: the encoding and Explorer both take a while.
+/// Puts `pixels` on every monitor. Call it from a worker thread: the encoding and Explorer both take a while. One call at a time:
+/// each deletes the files of the others.
 pub fn set(pixels: &RgbaImage, position: DESKTOP_WALLPAPER_POSITION) -> Result<()> {
-    // Two quick choices must not delete each other's files.
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     // Per user, lasting, and cleared by neither the setup nor the updater. Never the temp folder.
     let local = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).ok_or("LOCALAPPDATA is not set")?;
     let folder = PathBuf::from(local).join("PicPic").join("wallpaper");
