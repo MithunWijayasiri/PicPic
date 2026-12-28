@@ -4,7 +4,7 @@
 
 mod app;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use app::{ALT, App, CONTROL, ESCAPE, Environment, F1, F10, F11, RIGHT, Shown, TAB, picture, wait_until};
@@ -393,6 +393,28 @@ fn an_open_dialog_keeps_its_window() {
     let other = app.start_beside("dialog-other", Some(&file));
     other.wait_shown("the picture", |_| true);
     app.wait_string("SETTINGS_FIELD_THEME");
+}
+
+/// The toast buttons launch these addresses. No download: that needs the network.
+#[test]
+fn an_about_launch_opens_the_dialog_where_no_edit_can_be_lost() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let about = Some(Path::new("picpic:about"));
+    let app = App::start("about", Theme::Dark, Some(&file));
+    app.wait_shown("the picture", |_| true);
+    app.hand_over(about);
+    app.wait_string("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    app.press(&[], ESCAPE);
+    app.wait_string_gone("ABOUT_LINK_THIRD_PARTY_LICENSES");
+
+    app.press(&[ALT], RIGHT);
+    let rotated = [2, 0, 3, 1];
+    app.wait_shown("the rotated picture", |shown| shown.quarters == rotated);
+    app.wait_title("the mark of an unsaved change", |title| !title.starts_with("photo.png"));
+    let other = app.start_beside("about-other", about);
+    other.wait_string("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    app.wait_shown("the edit", |shown| shown.quarters == rotated);
 }
 
 /// Chosen in the dialog, so this covers its wiring too.

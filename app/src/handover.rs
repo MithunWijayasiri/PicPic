@@ -125,11 +125,13 @@ pub struct Busy {
 
 /// Whether the running window takes the request. When not, the new process opens a window of its own.
 pub fn accepts(request: &Request, busy: &Busy) -> bool {
+    let working = busy.unsaved || busy.cropping || busy.saving || busy.native_dialog || busy.print_wizard;
     !busy.closing
         && match request {
-            Request::Open(_) => !(busy.unsaved || busy.cropping || busy.saving || busy.dialog || busy.native_dialog || busy.print_wizard),
+            Request::Open(_) => !working && !busy.dialog,
             Request::Show => true,
-            Request::About | Request::Update => !busy.native_dialog && (busy.about || !busy.dialog),
+            // Install in the About dialog closes the window, and edits with it.
+            Request::About | Request::Update => !working && (busy.about || !busy.dialog),
         }
 }
 
@@ -241,15 +243,28 @@ mod tests {
     }
 
     #[test]
-    fn about_needs_room_for_its_dialog_only() {
+    fn about_is_declined_where_an_install_could_lose_work() {
         let idle = Busy::default();
         for request in [Request::About, Request::Update] {
             assert!(accepts(&request, &idle));
-            assert!(accepts(&request, &Busy { unsaved: true, ..idle }));
             assert!(accepts(&request, &Busy { dialog: true, about: true, ..idle }));
-            assert!(!accepts(&request, &Busy { dialog: true, ..idle }));
-            assert!(!accepts(&request, &Busy { native_dialog: true, ..idle }));
-            assert!(!accepts(&request, &Busy { closing: true, ..idle }));
+            for busy in [
+                Busy { closing: true, ..idle },
+                Busy { unsaved: true, ..idle },
+                Busy { cropping: true, ..idle },
+                Busy { saving: true, ..idle },
+                Busy { dialog: true, ..idle },
+                Busy { native_dialog: true, ..idle },
+                Busy { print_wizard: true, ..idle },
+                Busy {
+                    unsaved: true,
+                    dialog: true,
+                    about: true,
+                    ..idle
+                },
+            ] {
+                assert!(!accepts(&request, &busy), "{busy:?}");
+            }
         }
     }
 }

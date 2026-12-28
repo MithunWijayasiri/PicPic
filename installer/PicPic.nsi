@@ -35,6 +35,8 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2022 Dragon, 2026 Mithun Wijayas
 
 !define MUI_FINISHPAGE_RUN "$INSTDIR\PicPic.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Launch PicPic"
+; The installed copy opens even while another one runs, as after /RELAUNCH.
+!define MUI_FINISHPAGE_RUN_PARAMETERS "--new-window"
 
 ; No directory page: the folder is always the default one, so updates and the app's install check find it.
 !insertmacro MUI_PAGE_INSTFILES

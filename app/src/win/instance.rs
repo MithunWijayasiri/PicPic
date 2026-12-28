@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::ffi::c_void;
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, HWND, LPARAM, LRESULT, LocalFree, WPARAM};
@@ -14,7 +15,7 @@ use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, OpenProcessToken, ReleaseMutex, WaitForSingleObject};
+use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW, ReleaseMutex, WaitForSingleObject};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, GWLP_USERDATA, GetLastActivePopup, GetWindowLongPtrW, GetWindowThreadProcessId, HWND_MESSAGE, IsIconic, RegisterClassW, SMTO_ABORTIFHUNG, SW_RESTORE,
     SendMessageTimeoutW, SetForegroundWindow, SetWindowLongPtrW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COPYDATA, WNDCLASSW,
@@ -33,6 +34,8 @@ const ACCEPTED: isize = 1;
 const ANSWER_MS: u32 = 2000;
 /// An answer given this close to the deadline could arrive too late: the picture would open twice.
 const ANSWER_MARGIN_MS: u64 = 200;
+/// How long a running window looks for the file: a network path can hang, and the UI thread waits.
+const FILE_CHECK: Duration = Duration::from_millis(250);
 /// After this long the new process stops asking further windows.
 const ASK_ALL: Duration = Duration::from_secs(5);
 /// The lock is held for a moment only. Waiting longer means that something is wrong: going on without it risks a second window, not a lost file.
@@ -155,6 +158,35 @@ fn receivers(class: &HSTRING) -> Vec<HWND> {
     found
 }
 
+/// The exe of a process, None when Windows does not tell.
+fn exe_of(pid: u32) -> Option<String> {
+    // The longest path Windows knows.
+    let mut buffer = vec![0u16; 32768];
+    let mut length = buffer.len() as u32;
+    // SAFETY: `length` is the size of the buffer, and the handle is closed here.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let read = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut length);
+        let _ = CloseHandle(process);
+        read.ok()?;
+    }
+    Some(String::from_utf16_lossy(&buffer[..length as usize]).to_lowercase())
+}
+
+/// Whether `target` may be asked. An update belongs to the copy that Windows started for it: a portable one cannot install it.
+fn suits(target: HWND, request: &Request) -> bool {
+    if matches!(request, Request::Open(_) | Request::Show) {
+        return true;
+    }
+    let mut pid = 0;
+    // SAFETY: plain queries; a window that is gone leaves 0, which no process has.
+    let own = unsafe {
+        GetWindowThreadProcessId(target, Some(&mut pid));
+        GetCurrentProcessId()
+    };
+    exe_of(pid).is_some_and(|exe| exe_of(own) == Some(exe))
+}
+
 /// Asks one running window. False when it declines, does not answer in time or cannot be reached: Windows blocks messages to a process that runs as administrator.
 fn hand_over(target: HWND, request: &Request) -> bool {
     // SAFETY: `bytes` and `data` outlive the call, and Windows copies them into the other process.
@@ -192,7 +224,7 @@ pub fn hand_over_or_claim(request: Option<&Request>) -> bool {
         let next = {
             let _lock = Lock::take(&name);
             // Again after each refusal: of several processes refused at once, one opens the window and the others find it.
-            let next = request.filter(|_| start.elapsed() < ASK_ALL).and_then(|r| Some((r, receivers(&class).into_iter().find(|w| !asked.contains(w))?)));
+            let next = request.filter(|_| start.elapsed() < ASK_ALL).and_then(|r| Some((r, receivers(&class).into_iter().find(|&w| !asked.contains(&w) && suits(w, r))?)));
             if next.is_none() {
                 match Receiver::create(&class) {
                     Ok(receiver) => RECEIVER.set(Some(receiver)),
@@ -262,10 +294,26 @@ pub fn activate(hwnd: HWND) {
     }
 }
 
+/// Whether this process sees the file as well: a network drive of the administrator is not there for the user. No answer in time counts as no.
+fn sees_file(request: &Request) -> bool {
+    let Request::Open(path) = request else { return true };
+    let path = path.clone();
+    let (send, seen) = mpsc::channel();
+    let started = std::thread::Builder::new().spawn(move || send.send(path.is_file()));
+    started.is_ok() && seen.recv_timeout(FILE_CHECK).unwrap_or(false)
+}
+
+/// Whether an answer given now still reaches the sender.
+fn in_time(deadline: u64) -> bool {
+    // SAFETY: a plain query.
+    unsafe { GetTickCount64() }.saturating_add(ANSWER_MARGIN_MS) < deadline
+}
+
 /// Decides at once, as another process waits for the answer; the request itself runs later, from the event loop.
-fn answer(request: Request) -> bool {
-    // Still starting: nothing is open that could be lost.
-    let accepted = HANDLER.with_borrow(Clone::clone).is_none_or(|h| (h.accepts)(&request));
+fn answer((deadline, request): (u64, Request)) -> bool {
+    // No handler: still starting, nothing is open that could be lost.
+    // The time is checked last: a sender that gave up opens the picture itself.
+    let accepted = in_time(deadline) && HANDLER.with_borrow(Clone::clone).is_none_or(|h| (h.accepts)(&request)) && sees_file(&request) && in_time(deadline);
     if accepted {
         QUEUE.with_borrow_mut(|queue| enqueue(queue, request));
         run_queue_later();
@@ -273,19 +321,17 @@ fn answer(request: Request) -> bool {
     accepted
 }
 
-/// The request in a `WM_COPYDATA` of ours whose sender still waits.
+/// The deadline and the request in a `WM_COPYDATA` of ours.
 ///
 /// # Safety
 /// `data` is null or points to a `COPYDATASTRUCT` that Windows marshalled.
-unsafe fn read(data: *const COPYDATASTRUCT) -> Option<Request> {
+unsafe fn read(data: *const COPYDATASTRUCT) -> Option<(u64, Request)> {
     // SAFETY: Windows copied `cbData` bytes to `lpData`; both stay valid while the message is handled.
     let bytes = unsafe {
         let data = data.as_ref().filter(|d| d.dwData == MESSAGE && !d.lpData.is_null() && d.cbData as usize <= MAX_BYTES)?;
         std::slice::from_raw_parts(data.lpData.cast_const().cast::<u8>(), data.cbData as usize)
     };
-    let (deadline, request) = Request::decode(bytes)?;
-    let now = unsafe { GetTickCount64() };
-    (now.saturating_add(ANSWER_MARGIN_MS) < deadline).then_some(request)
+    Request::decode(bytes)
 }
 
 unsafe extern "system" fn receive(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {

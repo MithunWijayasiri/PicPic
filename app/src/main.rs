@@ -112,10 +112,7 @@ pub(crate) fn choose_theme(ui: &MainWindow, setting: ThemeSetting) {
 /// Runs what other processes hand over to this window.
 fn serve_requests(ui: &MainWindow, controller: &Rc<controller::Controller>, strings: &Rc<RefCell<Strings>>, updates: &Rc<updates::Updates>, closing: Rc<Cell<bool>>) {
     let c = controller.clone();
-    let accepts = Rc::new(move |request: &Request| {
-        // The other process has just seen the file. One this process cannot see (a network drive of the administrator) stays there.
-        handover::accepts(request, &c.busy(closing.get())) && !matches!(request, Request::Open(path) if !path.is_file())
-    });
+    let accepts = Rc::new(move |request: &Request| handover::accepts(request, &c.busy(closing.get())));
     let (weak, c, s, u) = (ui.as_weak(), controller.clone(), strings.clone(), updates.clone());
     let still_accepts = accepts.clone();
     let run = move |request: Request| {
@@ -128,8 +125,11 @@ fn serve_requests(ui: &MainWindow, controller: &Rc<controller::Controller>, stri
             instance::activate(hwnd);
         }
         match request {
-            Request::Open(path) => {
-                c.open_path(&path);
+            Request::Open(ref path) => {
+                // Gone since the answer, or a save came first.
+                if !c.open_path(path) {
+                    instance::relaunch(&request);
+                }
             }
             Request::Show => {}
             Request::About => options::show_about(&ui, &s.borrow(), &u, false),
