@@ -2,7 +2,7 @@ import { Theme } from "theme.slint";
 import { Tr } from "tr.slint";
 import { Commands, AppState } from "app-state.slint";
 import { AppBarButton, BarRect } from "widgets/app-bar-button.slint";
-import { MenuFlyout, MenuItem, MenuSeparator } from "widgets/menu-flyout.slint";
+import { MenuFlyout, MenuItem, MenuChoiceItem, MenuSeparator } from "widgets/menu-flyout.slint";
 
 // No TouchArea: the OS sends non-client messages over the button (HTMINBUTTON etc.), so hover and press state come from Rust.
 component CaptionButton inherits Rectangle {
@@ -97,6 +97,15 @@ export component TitleBar inherits Rectangle {
             MenuSeparator { }
             MenuItem { glyph: "\u{F582}"; text: Tr.t("FOOTER_TOOLBAR_EDIT_EXTERNAL"); shortcut-text: "Ctrl+E"; enabled: AppState.edit-external; clicked => { Commands.edit-external(); } }
             MenuItem { glyph: "\u{E684}"; text: Tr.t("MENU_FULLSCREEN"); shortcut-text: "F11"; clicked => { Commands.toggle-fullscreen(); } }
+            MenuSeparator { }
+            MenuChoiceItem {
+                glyph: "\u{F488}";
+                text: Tr.t("MENU_WALLPAPER");
+                choices: [Tr.t("MENU_WALLPAPER_FIT"), Tr.t("MENU_WALLPAPER_CENTER"), Tr.t("MENU_WALLPAPER_TILE")];
+                current-index <=> AppState.wallpaper-style;
+                enabled: AppState.image-commands;
+                clicked => { Commands.set-wallpaper(AppState.wallpaper-style); }
+            }
             MenuSeparator { }
             MenuItem { glyph: "\u{F6A9}"; text: Tr.t("FOOTER_TOOLBAR_MENU_OPTIONS"); shortcut-text: "F10"; clicked => { Commands.settings(); } }
             MenuItem { glyph: "\u{F220}"; text: Tr.t("FOOTER_TOOLBAR_MENU_ABOUT"); shortcut-text: "Ctrl+F1"; clicked => { Commands.about(); } }

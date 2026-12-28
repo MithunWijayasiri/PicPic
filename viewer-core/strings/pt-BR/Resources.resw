@@ -384,4 +384,19 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Sempre visível</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Definir como fundo</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Centralizado</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Lado a lado</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Desculpe, não foi possível definir o papel de parede</value>
+  </data>
 </root>

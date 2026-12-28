@@ -279,4 +279,19 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Immer im Vordergrund</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Als Hintergrund</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>Angepasst</value>
+  </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Zentriert</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Gekachelt</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Der Desktophintergrund konnte leider nicht festgelegt werden</value>
+  </data>
 </root>

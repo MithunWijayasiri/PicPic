@@ -279,4 +279,19 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Sempre in primo piano</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Imposta come sfondo</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>Adatta</value>
+  </data>
+  <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
+    <value>Centrato</value>
+  </data>
+  <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
+    <value>Affiancato</value>
+  </data>
+  <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
+    <value>Spiacenti, impossibile impostare lo sfondo del desktop</value>
+  </data>
 </root>
