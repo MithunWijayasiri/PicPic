@@ -66,7 +66,7 @@ Function .onInit
 FunctionEnd
 
 Section "Install"
-  ; The app is not single-instance: another window still locks the exe and dlls, so check before replacing anything.
+  ; Several windows can be open, each its own process: any of them locks the exe and dlls, so check before replacing anything.
   ${If} ${FileExists} "$INSTDIR\PicPic.exe"
     retry:
     ClearErrors
@@ -108,7 +108,8 @@ Section "Install"
   ClearErrors
   ${GetOptions} $R0 "/RELAUNCH" $R1
   ${IfNot} ${Errors}
-    Exec '"$INSTDIR\PicPic.exe"'
+    ; Without the switch a PicPic running from another folder (the portable copy) would come to the front instead of the new version.
+    Exec '"$INSTDIR\PicPic.exe" --new-window'
   ${EndIf}
 SectionEnd
 

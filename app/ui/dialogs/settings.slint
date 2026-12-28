@@ -16,6 +16,7 @@ export global SettingsState {
     in-out property <int> language-index;
     in-out property <int> theme-index;
     in-out property <int> backdrop-index;
+    in-out property <int> open-in-index;
     in-out property <int> interval-index;
     in-out property <int> jpeg-quality;
     in-out property <int> webp-quality;
@@ -28,6 +29,7 @@ export global SettingsState {
     callback language-chosen(int);
     callback theme-chosen(int);
     callback backdrop-chosen(int);
+    callback open-in-chosen(int);
     callback interval-chosen(int);
     callback jpeg-quality-edited(int);
     callback webp-quality-edited(int);
@@ -97,6 +99,19 @@ export component SettingsDialog inherits ContentDialog {
                             current-index <=> SettingsState.backdrop-index;
                             selected(i) => {
                                 SettingsState.backdrop-chosen(i);
+                            }
+                        }
+                    }
+                    SettingsCard {
+                        glyph: "\u{F8BC}";
+                        label: Tr.t("SETTINGS_FIELD_OPEN_IN");
+                        ComboBox {
+                            label: Tr.t("SETTINGS_FIELD_OPEN_IN");
+                            min-width: 240px;
+                            model: [Tr.t("SETTINGS_FIELD_OPEN_IN_SAME_WINDOW"), Tr.t("SETTINGS_FIELD_OPEN_IN_NEW_WINDOW")];
+                            current-index <=> SettingsState.open-in-index;
+                            selected(i) => {
+                                SettingsState.open-in-chosen(i);
                             }
                         }
                     }

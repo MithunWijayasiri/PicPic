@@ -294,4 +294,19 @@
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Désolé, impossible de définir le fond d'écran</value>
   </data>
+  <data name="SETTINGS_FIELD_OPEN_IN" xml:space="preserve">
+    <value>Ouvrir les images dans</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_SAME_WINDOW" xml:space="preserve">
+    <value>La même fenêtre</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_NEW_WINDOW" xml:space="preserve">
+    <value>Une nouvelle fenêtre</value>
+  </data>
+  <data name="WELCOME_OPEN" xml:space="preserve">
+    <value>Ouvrir une image</value>
+  </data>
+  <data name="WELCOME_DROP" xml:space="preserve">
+    <value>ou déposez-en une ici</value>
+  </data>
 </root>

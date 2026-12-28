@@ -57,6 +57,11 @@ pub fn flags(i: &Inputs) -> Flags {
     }
 }
 
+/// The welcome screen fills the picture area when there is nothing else to show in it: no picture, no ring, no error panel.
+pub fn welcome(i: &Inputs) -> bool {
+    !(i.loaded || i.loading || i.errored || i.saving || i.cropping)
+}
+
 /// Loading text while loading; otherwise the file name (or pasted-content text), with a bullet when modified. A file that failed to load
 /// keeps its name; `None` when nothing is loaded.
 pub fn title_prefix(i: &Inputs, loading_text: &str, pasted_text: &str) -> Option<String> {
@@ -165,6 +170,24 @@ mod tests {
             }
         );
         assert_eq!(title_prefix(&i, "L", "P"), None);
+    }
+
+    #[test]
+    fn welcome_only_when_the_picture_area_is_empty() {
+        assert!(welcome(&Inputs::default()));
+        // The last picture was deleted: a folder list can remain.
+        assert!(welcome(&Inputs { folder_count: 2, ..Inputs::default() }));
+        assert!(!welcome(&file()));
+        // Pasted content has no file.
+        assert!(!welcome(&Inputs { loaded: true, ..Inputs::default() }));
+        for busy in [
+            Inputs { loading: true, ..Inputs::default() },
+            Inputs { errored: true, ..Inputs::default() },
+            Inputs { saving: true, ..Inputs::default() },
+            Inputs { cropping: true, ..Inputs::default() },
+        ] {
+            assert!(!welcome(&busy), "{busy:?}");
+        }
     }
 
     #[test]

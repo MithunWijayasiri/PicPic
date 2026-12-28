@@ -9,12 +9,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use viewer_core::culture::{AVAILABLE_LANGUAGES, Strings, index_of, native_name, resolve_language};
 use viewer_core::format::uc_first;
-use viewer_core::settings::{Backdrop, Settings, Theme as ThemeSetting};
+use viewer_core::settings::{Backdrop, OpenIn, Settings, Theme as ThemeSetting};
 
 const UPDATE_INTERVALS: [&str; 4] = ["day", "week", "month", ""];
 const THEMES: [ThemeSetting; 3] = [ThemeSetting::Default, ThemeSetting::Light, ThemeSetting::Dark];
 /// Order of the Rendering combo box.
 const BACKDROPS: [Backdrop; 4] = [Backdrop::Opaque, Backdrop::Mica, Backdrop::MicaAlt, Backdrop::Acrylic];
+/// Order of the "Open pictures in" combo box.
+const OPEN_IN: [OpenIn; 2] = [OpenIn::SameWindow, OpenIn::NewWindow];
 
 /// (label, tag) of the language dropdown: the system default (empty tag), then the native names.
 fn language_entries(system_label: &str) -> Vec<(String, String)> {
@@ -66,6 +68,7 @@ pub fn install(ui: &MainWindow, strings: &Rc<RefCell<Strings>>, updates: &Rc<Upd
         state.set_language_index(index_of_language(&stored.language()) as i32);
         state.set_theme_index(THEMES.iter().position(|t| *t == stored.theme()).unwrap_or(0) as i32);
         state.set_backdrop_index(BACKDROPS.iter().position(|b| *b == stored.backdrop()).unwrap_or(0) as i32);
+        state.set_open_in_index(OPEN_IN.iter().position(|o| *o == stored.open_in()).unwrap_or(0) as i32);
         state.set_interval_index(index_of_interval(&stored.update_interval()) as i32);
         state.set_jpeg_quality(i32::from(stored.jpeg_quality()));
         state.set_webp_quality(i32::from(stored.webp_quality()));
@@ -100,6 +103,11 @@ pub fn install(ui: &MainWindow, strings: &Rc<RefCell<Strings>>, updates: &Rc<Upd
     state.on_backdrop_chosen(move |i| {
         if let (Some(backdrop), Some(ui)) = (BACKDROPS.get(i as usize).copied(), weak.upgrade()) {
             choose_backdrop(&ui, backdrop);
+        }
+    });
+    state.on_open_in_chosen(|i| {
+        if let Some(open_in) = OPEN_IN.get(i as usize).copied() {
+            save("window to open pictures in", Settings::app().set_open_in(open_in));
         }
     });
     state.on_interval_chosen(|i| save("update interval", Settings::app().set_update_interval(UPDATE_INTERVALS.get(i as usize).copied().unwrap_or(""))));

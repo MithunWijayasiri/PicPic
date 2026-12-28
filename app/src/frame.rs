@@ -26,6 +26,7 @@ use windows::core::PCWSTR;
 use crate::MainWindow;
 use crate::geometry::Tracker;
 use crate::hit_test::{self, Area};
+use crate::win::instance;
 
 const MIN_WIDTH: f32 = 768.0;
 const MIN_HEIGHT: f32 = 400.0;
@@ -380,6 +381,9 @@ unsafe extern "system" fn subclass_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
             }
             WM_ACTIVATE => {
                 let active = (wparam.0 & 0xffff) as u32 != WA_INACTIVE;
+                if active {
+                    instance::mark_used();
+                }
                 with_ui(move |ui| ui.set_window_active(active));
                 DefSubclassProc(hwnd, msg, wparam, lparam)
             }

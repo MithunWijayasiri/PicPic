@@ -4,14 +4,16 @@
 use std::fs::File;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use image::{Rgba, RgbaImage};
 use serde_json::{Value, json};
 use viewer_core::culture::Strings;
-use viewer_core::settings::{APP_KEY, Settings, Theme};
+use viewer_core::settings::{APP_KEY, Settings, Theme, WindowState};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, MONITOR_DEFAULTTONULL, MonitorFromPoint, ReleaseDC, SelectObject,
@@ -19,7 +21,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PW_CLIENTONLY, PrintWindow};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PW_RENDERFULLCONTENT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SendMessageW, SetWindowPos, WM_NCHITTEST, WS_EX_TOPMOST,
+    EnumWindows, GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, PW_RENDERFULLCONTENT, SW_MAXIMIZE, SW_MINIMIZE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER,
+    SendMessageW, SetWindowPos, ShowWindow, WM_NCHITTEST, WS_EX_TOPMOST,
 };
 use windows::core::BOOL;
 use winreg::RegKey;
@@ -33,74 +36,207 @@ const MIN_HEIGHT: f32 = 400.0;
 /// Parent of the private registry keys, one per running app.
 const REGISTRY_PARENT: &str = r"SOFTWARE\PicPic E2E Tests";
 const LANGUAGE: &str = "en-US";
+/// End of the names of the files that take the stderr of each process.
+const LOG: &str = "stderr.txt";
 
 // Key codes of Slint (`slint::platform::Key`).
 pub const CONTROL: &str = "\u{11}";
 pub const ALT: &str = "\u{12}";
 pub const ESCAPE: &str = "\u{1b}";
+pub const TAB: &str = "\t";
+const ENTER: &str = "\n";
+const DOWN: &str = "\u{f701}";
 pub const RIGHT: &str = "\u{f703}";
 pub const F1: &str = "\u{f704}";
 pub const F10: &str = "\u{f70d}";
 pub const F11: &str = "\u{f70e}";
 
-/// One app at a time: another window taking the focus would close menus and drop held modifier keys.
+/// One test at a time: another window taking the focus would close menus and drop held modifier keys.
 static ONE_APP: Mutex<()> = Mutex::new(());
 
-pub struct App {
-    name: String,
-    child: Child,
-    agent: ureq::Agent,
-    url: String,
-    window: Value,
-    root: Value,
-    strings: Strings,
+/// The private registry key and folders. Processes started in the same one find each other as one user's PicPic would.
+pub struct Environment {
     registry: String,
     data: tempfile::TempDir,
     _one_app: MutexGuard<'static, ()>,
 }
 
-impl App {
-    /// Starts the app, with `file` on its command line, and waits until its window is up. `name` is unique per test: it names the failure screenshot.
-    pub fn start(name: &str, theme: Theme, file: Option<&Path>) -> Self {
+impl Environment {
+    /// `name` is unique per test.
+    pub fn new(name: &str, theme: Theme) -> Self {
         let one_app = ONE_APP.lock().unwrap_or_else(PoisonError::into_inner);
-
-        let data = tempfile::tempdir().expect("tempdir");
-        let registry = format!(r"{REGISTRY_PARENT}\{}-{name}", std::process::id());
-        let settings = Settings::at(&format!(r"{registry}\{APP_KEY}"));
+        let environment = Self {
+            registry: format!(r"{REGISTRY_PARENT}\{}-{name}", std::process::id()),
+            data: tempfile::tempdir().expect("tempdir"),
+            _one_app: one_app,
+        };
+        let settings = environment.settings();
         settings.set_theme(theme).expect("set the theme");
         settings.set_language(LANGUAGE).expect("set the language");
+        environment
+    }
 
+    /// What the app reads and writes.
+    pub fn settings(&self) -> Settings {
+        Settings::at(&format!(r"{}\{APP_KEY}", self.registry))
+    }
+
+    /// Starts the exe with `file` on its command line.
+    pub fn launch(&self, file: Option<&Path>) -> Process {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).expect("a free port").port();
+        let log = self.data.path().join(format!("{:03}.{LOG}", NEXT.fetch_add(1, Ordering::Relaxed)));
         let child = Command::new(env!("CARGO_BIN_EXE_PicPic"))
             .args(file)
             .env("SLINT_MCP_PORT", port.to_string())
             .env_remove("SLINT_BACKEND")
-            .env("PICPIC_E2E_HKCU", &registry)
+            .env("PICPIC_E2E_HKCU", &self.registry)
             // The downloaded updates live there.
-            .env("LOCALAPPDATA", data.path())
+            .env("LOCALAPPDATA", self.data.path())
             .stdin(Stdio::null())
-            .stderr(File::create(data.path().join("stderr.txt")).expect("create the log"))
+            .stderr(File::create(log).expect("create the log"))
             .spawn()
             .expect("start the app");
+        Process { child, port }
+    }
+}
+
+impl Drop for Environment {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            for file in std::fs::read_dir(self.data.path()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(LOG)) {
+                eprintln!("--- {}\n{}", file.display(), std::fs::read_to_string(&file).unwrap_or_default());
+            }
+        }
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let _ = hkcu.delete_subkey_all(&self.registry);
+        // Fails, as it should, while another test run has a key in it.
+        let _ = hkcu.delete_subkey(REGISTRY_PARENT);
+    }
+}
+
+/// A started exe, stopped on drop.
+pub struct Process {
+    child: Child,
+    port: u16,
+}
+
+impl Process {
+    /// None while it runs.
+    pub fn exited(&mut self) -> Option<ExitStatus> {
+        self.child.try_wait().expect("the state of the process")
+    }
+
+    /// Its visible window.
+    fn hwnd(&self) -> Option<HWND> {
+        struct Search {
+            pid: u32,
+            found: Option<HWND>,
+        }
+        unsafe extern "system" fn visit(hwnd: HWND, search: LPARAM) -> BOOL {
+            unsafe {
+                let search = &mut *(search.0 as *mut Search);
+                let mut pid = 0;
+                GetWindowThreadProcessId(hwnd, Some(&mut pid));
+                if pid == search.pid && IsWindowVisible(hwnd).as_bool() {
+                    search.found = Some(hwnd);
+                }
+                search.found.is_none().into()
+            }
+        }
+        let mut search = Search { pid: self.child.id(), found: None };
+        // An error only says that `visit` stopped early.
+        let _ = unsafe { EnumWindows(Some(visit), LPARAM(std::ptr::from_mut(&mut search) as isize)) };
+        search.found
+    }
+
+    pub fn has_window(&self) -> bool {
+        self.hwnd().is_some()
+    }
+
+    /// Title of the native window: empty while there is none.
+    pub fn title(&self) -> String {
+        let mut text = [0; 512];
+        let length = self.hwnd().map_or(0, |hwnd| unsafe { GetWindowTextW(hwnd, &mut text) });
+        String::from_utf16_lossy(&text[..length as usize])
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Polls `condition` until it gives a value. The only way the tests wait.
+#[track_caller]
+pub fn wait_until<T>(what: &str, mut condition: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    loop {
+        if let Some(value) = condition() {
+            return value;
+        }
+        assert!(start.elapsed() < TIMEOUT, "timed out waiting for {what}");
+        std::thread::sleep(POLL);
+    }
+}
+
+pub struct App {
+    name: String,
+    // Dropped, and so stopped, before the environment goes.
+    process: Process,
+    agent: ureq::Agent,
+    url: String,
+    window: Value,
+    root: Value,
+    strings: Strings,
+    environment: Rc<Environment>,
+}
+
+impl App {
+    /// Starts the app, with `file` on its command line, and waits until its window is up. `name` is unique per test: it names the failure screenshot.
+    pub fn start(name: &str, theme: Theme, file: Option<&Path>) -> Self {
+        Self::start_in(name, Rc::new(Environment::new(name, theme)), file)
+    }
+
+    /// The same beside this app, in its environment: fails unless the new process opens a window of its own.
+    #[track_caller]
+    pub fn start_beside(&self, name: &str, file: Option<&Path>) -> Self {
+        Self::start_in(name, self.environment.clone(), file)
+    }
+
+    #[track_caller]
+    pub fn start_in(name: &str, environment: Rc<Environment>, file: Option<&Path>) -> Self {
+        let process = environment.launch(file);
         let mut app = Self {
             name: name.to_string(),
-            child,
             // Not through a proxy of the environment.
             agent: ureq::Agent::config_builder().proxy(None).timeout_global(Some(TIMEOUT)).build().into(),
-            url: format!("http://127.0.0.1:{port}/mcp"),
+            url: format!("http://127.0.0.1:{}/mcp", process.port),
+            process,
             window: Value::Null,
             root: Value::Null,
             strings: Strings::load(LANGUAGE),
-            registry,
-            data,
-            _one_app: one_app,
+            environment,
         };
         app.window = app.wait("the window", |app| app.try_call("list_windows", json!({})).ok()?["windowHandles"].get(0).cloned());
         app.root = app.call("get_window_properties", json!({ "windowHandle": app.window }))["rootElementHandle"].clone();
         app
     }
 
-    /// Polls `condition` until it gives a value. The only way the tests wait.
+    /// Starts another process in this app's environment and returns once it has handed `file` over: it exits, and must not have shown a window.
+    #[track_caller]
+    pub fn hand_over(&self, file: Option<&Path>) {
+        let mut process = self.environment.launch(file);
+        let status = self.wait("the new process to exit", |_| {
+            assert!(!process.has_window(), "the new process opened a window");
+            process.exited()
+        });
+        assert!(status.success(), "{status}");
+    }
+
+    /// Waits like `wait_until`. A failure names the window's title.
     #[track_caller]
     pub fn wait<T>(&self, what: &str, mut condition: impl FnMut(&Self) -> Option<T>) -> T {
         let start = Instant::now();
@@ -111,6 +247,53 @@ impl App {
             assert!(start.elapsed() < TIMEOUT, "timed out waiting for {what}; window title: {:?}", self.title());
             std::thread::sleep(POLL);
         }
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.environment.settings()
+    }
+
+    pub fn has_exited(&mut self) -> bool {
+        self.process.exited().is_some()
+    }
+
+    /// As the user would with the caption button.
+    #[track_caller]
+    pub fn maximize(&self) {
+        let _ = unsafe { ShowWindow(self.hwnd().expect("a window"), SW_MAXIMIZE) };
+        self.wait_state(WindowState::Maximized);
+    }
+
+    #[track_caller]
+    pub fn minimize(&self) {
+        let _ = unsafe { ShowWindow(self.hwnd().expect("a window"), SW_MINIMIZE) };
+        self.wait_state(WindowState::Minimized);
+    }
+
+    /// What the native window is, whatever is saved.
+    pub fn state(&self) -> Option<WindowState> {
+        let hwnd = self.hwnd()?;
+        Some(if unsafe { IsIconic(hwnd) }.as_bool() {
+            WindowState::Minimized
+        } else if unsafe { IsZoomed(hwnd) }.as_bool() {
+            WindowState::Maximized
+        } else {
+            WindowState::Normal
+        })
+    }
+
+    #[track_caller]
+    pub fn wait_state(&self, state: WindowState) {
+        self.wait(&format!("the window to be {state:?}"), |app| (app.state() == Some(state)).then_some(()));
+    }
+
+    /// Size of the client area in logical px.
+    pub fn client_size(&self) -> Option<(u32, u32)> {
+        let hwnd = self.hwnd()?;
+        let mut rect = RECT::default();
+        unsafe { GetClientRect(hwnd, &mut rect).ok()? };
+        let logical = |px: i32| (px as f32 * 96.0 / unsafe { GetDpiForWindow(hwnd) } as f32).round() as u32;
+        Some((logical(rect.right), logical(rect.bottom)))
     }
 
     /// Calls a tool of Slint's test server.
@@ -133,7 +316,7 @@ impl App {
 
     /// The app's `LOCALAPPDATA`.
     pub fn local_data(&self) -> &Path {
-        self.data.path()
+        self.environment.data.path()
     }
 
     /// The text the app shows for a key of `viewer-core/strings`.
@@ -189,6 +372,21 @@ impl App {
         if let Some(entry) = self.find("Text", &self.string(key)) {
             let _ = self.try_call("click_element", json!({ "elementHandle": entry }));
         }
+    }
+
+    /// Picks the last entry of the dropdown named by a string key, which must be the one named by `value`, with the keyboard.
+    #[track_caller]
+    pub fn choose_last(&self, key: &str, value: &str) {
+        let label = self.string(key);
+        let dropdown = self.wait(&format!("the dropdown {label:?}"), |app| app.find("Combobox", &label));
+        self.call("invoke_accessibility_action", json!({ "elementHandle": dropdown, "action": "Default_" }));
+        self.press(&[], DOWN);
+        self.press(&[], ENTER);
+        let value = self.string(value);
+        self.wait(&format!("{value:?} to be chosen"), |app| {
+            let properties = app.try_call("get_element_properties", json!({ "elementHandle": app.find("Combobox", &label)? })).ok()?;
+            (properties["accessibleValue"] == value.as_str()).then_some(())
+        });
     }
 
     /// Scrolls the open menu to its end, with the wheel over the entry named by a string key.
@@ -329,33 +527,12 @@ impl App {
         self.wait(what, |app| Shown::find(&app.capture()?).filter(&condition))
     }
 
-    /// Title of the native window: empty while there is none.
     pub fn title(&self) -> String {
-        let mut text = [0; 512];
-        let length = self.hwnd().map_or(0, |hwnd| unsafe { GetWindowTextW(hwnd, &mut text) });
-        String::from_utf16_lossy(&text[..length as usize])
+        self.process.title()
     }
 
     fn hwnd(&self) -> Option<HWND> {
-        struct Search {
-            pid: u32,
-            found: Option<HWND>,
-        }
-        unsafe extern "system" fn visit(hwnd: HWND, search: LPARAM) -> BOOL {
-            unsafe {
-                let search = &mut *(search.0 as *mut Search);
-                let mut pid = 0;
-                GetWindowThreadProcessId(hwnd, Some(&mut pid));
-                if pid == search.pid && IsWindowVisible(hwnd).as_bool() {
-                    search.found = Some(hwnd);
-                }
-                search.found.is_none().into()
-            }
-        }
-        let mut search = Search { pid: self.child.id(), found: None };
-        // An error only says that `visit` stopped early.
-        let _ = unsafe { EnumWindows(Some(visit), LPARAM(std::ptr::from_mut(&mut search) as isize)) };
-        search.found
+        self.process.hwnd()
     }
 
     /// Whether the whole client area is on a screen: `capture` has no pixels for the rest.
@@ -435,18 +612,11 @@ impl App {
 impl Drop for App {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            // No panic here: a second one aborts the run before the cleanup below.
+            // No panic here: a second one aborts the run before the cleanup.
             if let (Some(image), Ok(dir)) = (self.capture(), SCREENSHOTS.as_ref()) {
                 let _ = image.save(dir.join(format!("FAILED-{}.png", self.name)));
             }
-            eprintln!("--- app stderr\n{}", std::fs::read_to_string(self.data.path().join("stderr.txt")).unwrap_or_default());
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        let _ = hkcu.delete_subkey_all(&self.registry);
-        // Fails, as it should, while another test run has a key in it.
-        let _ = hkcu.delete_subkey(REGISTRY_PARENT);
     }
 }
 

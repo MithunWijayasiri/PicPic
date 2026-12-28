@@ -59,8 +59,8 @@ fn defaults_on_an_empty_key() {
     assert_eq!(s.theme(), Theme::Default);
     assert_eq!(s.pos_x(), None);
     assert_eq!(s.pos_y(), None);
-    assert_eq!(s.width(), 1280);
-    assert_eq!(s.height(), 768);
+    assert_eq!(s.width(), 1000);
+    assert_eq!(s.height(), 680);
     assert_eq!(s.window_state(), WindowState::Normal);
     assert_eq!(s.last_update_check(), "");
     assert_eq!(s.update_interval(), "");
@@ -156,7 +156,7 @@ fn wrong_types_fall_back_to_defaults() {
     sb.put_dword("PosX", 5);
     let s = sb.settings();
     assert_eq!(s.theme(), Theme::Default);
-    assert_eq!(s.width(), 1280);
+    assert_eq!(s.width(), 1000);
     assert_eq!(s.window_state(), WindowState::Normal);
     assert_eq!(s.pos_x(), None);
 }
@@ -189,4 +189,19 @@ fn backdrop_round_trips_with_the_1x_values() {
     assert_eq!(s.backdrop(), Backdrop::MicaAlt);
     sb.put_dword("Backdrop", 9);
     assert_eq!(s.backdrop(), Backdrop::Opaque);
+}
+
+#[test]
+fn open_in_round_trips_and_defaults_to_the_same_window() {
+    let sb = Sandbox::new();
+    let s = sb.settings();
+    assert_eq!(s.open_in(), OpenIn::SameWindow);
+    s.set_open_in(OpenIn::NewWindow).unwrap();
+    assert_eq!(s.open_in(), OpenIn::NewWindow);
+    s.set_open_in(OpenIn::SameWindow).unwrap();
+    assert_eq!(s.open_in(), OpenIn::SameWindow);
+    sb.put_dword("OpenIn", 9);
+    assert_eq!(s.open_in(), OpenIn::SameWindow);
+    sb.put_sz("OpenIn", "1");
+    assert_eq!(s.open_in(), OpenIn::SameWindow);
 }

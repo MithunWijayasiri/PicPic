@@ -1,0 +1,52 @@
+import { Theme } from "theme.slint";
+import { Tr } from "tr.slint";
+import { AppState, Commands } from "app-state.slint";
+import { Button } from "widgets/button.slint";
+
+// What an empty window shows: the drawing, a button to open a picture and a hint. Placed by hand, so that the drawing gives way first
+// when the area is low. Everything but the button lets the wheel and drags through to the picture area.
+export component Welcome inherits Rectangle {
+    property <length> margin: 24px;
+    property <length> drawing-gap: 24px;
+    property <length> hint-gap: 10px;
+    property <length> below-drawing: open.height + root.hint-gap + hint.height;
+    // The drawing is 480 x 300.
+    property <length> room: root.height - 2 * root.margin - root.below-drawing - root.drawing-gap;
+    property <length> drawing-width: max(0px, min(480px, root.width * 0.56, root.room * 1.6));
+    property <bool> drawing-shown: root.drawing-width >= 120px;
+    property <length> above-button: root.drawing-shown ? root.drawing-width / 1.6 + root.drawing-gap : 0px;
+    property <length> top: max(0px, (root.height - root.above-button - root.below-drawing) / 2);
+
+    if root.drawing-shown: Image {
+        x: (parent.width - self.width) / 2;
+        y: root.top;
+        width: root.drawing-width;
+        height: root.drawing-width / 1.6;
+        accessible-role: none;
+        source: Theme.dark ? @image-url("../assets/welcome-dark.svg") : @image-url("../assets/welcome-light.svg");
+    }
+
+    open := Button {
+        x: (parent.width - self.width) / 2;
+        y: root.top + root.above-button;
+        width: min(self.preferred-width, root.width);
+        height: 32px;
+        text: Tr.t("WELCOME_OPEN");
+        enabled: AppState.open;
+        clicked => {
+            Commands.open();
+        }
+    }
+
+    hint := Text {
+        x: root.margin;
+        y: open.y + open.height + root.hint-gap;
+        width: max(0px, root.width - 2 * root.margin);
+        height: 20px;
+        text: Tr.t("WELCOME_DROP");
+        color: Theme.text-dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}

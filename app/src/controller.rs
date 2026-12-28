@@ -19,6 +19,7 @@ use viewer_core::settings::Settings;
 use crate::crop::{self, Handle, Sel};
 use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver, Source, Stamp, frame_delay, next_icon_index, quality_for, reveal_offset, save_route, stamp};
 use crate::file_info;
+use crate::handover::Busy;
 use crate::image_host::{ImageHost, buffer_of};
 use crate::jobs::Jobs;
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell, wallpaper};
@@ -199,10 +200,10 @@ impl Controller {
         self.refresh_ui();
         let c = self.clone();
         slint::Timer::single_shot(Duration::from_millis(50), move || {
-            if c.open_path(&path) {
+            // A load started meanwhile (a drop, a picture from another process) is the later choice and owns the loading state.
+            if c.doc.borrow().generation == generation && c.open_path(&path) {
                 return;
             }
-            // A load started meanwhile (a drop) owns the loading state: it clears it when it finishes.
             let idle = {
                 let mut doc = c.doc.borrow_mut();
                 let idle = doc.generation == generation;
@@ -229,6 +230,26 @@ impl Controller {
         }
         self.refresh_ui();
         true
+    }
+
+    /// What another process has to know before it hands a request over. `closing` is the window's own state.
+    pub fn busy(&self, closing: bool) -> Busy {
+        let (dialog, about) = self.ui.upgrade().map_or((true, false), |ui| (ui.get_dialog_open(), ui.get_about_open()));
+        // Asked from a window procedure: a borrowed document means that it is changing right now.
+        let (unsaved, cropping, saving) = self.doc.try_borrow().map_or((true, true, true), |doc| {
+            let i = doc.inputs();
+            (i.modified || doc.pasting(), i.cropping, i.saving)
+        });
+        Busy {
+            closing,
+            unsaved,
+            cropping,
+            saving,
+            dialog,
+            about,
+            native_dialog: self.modal.get(),
+            print_wizard: photo_print::is_open(),
+        }
     }
 
     /// `LoadImageFromPicker`: a file whose extension is not supported is ignored.
@@ -1121,6 +1142,7 @@ impl Controller {
         app.set_edit_external(flags.edit_external);
         app.set_navigate(flags.navigate);
         app.set_icon_strip(flags.icon_strip);
+        ui.set_welcome(ui_state::welcome(&inputs));
         let strings = self.strings.borrow();
         let prefix = ui_state::title_prefix(&inputs, &strings.get("SYSTEM_LOADING"), &strings.get("SYSTEM_PASTED_CONTENT"));
         ui.set_title_text(window_title(prefix.as_deref()).into());
