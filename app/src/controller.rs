@@ -24,7 +24,7 @@ use crate::jobs::Jobs;
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell, wallpaper};
 use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, window_title};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Shell::{DESKTOP_WALLPAPER_POSITION, DWPOS_CENTER, DWPOS_STRETCH, DWPOS_TILE};
+use windows::Win32::UI::Shell::{DWPOS_CENTER, DWPOS_FIT, DWPOS_TILE};
 
 thread_local! {
     // Loader results come back through the event loop, which only carries `Send` closures: they reach the controller through this.
@@ -148,9 +148,8 @@ impl Controller {
         commands.on_toggle_fullscreen(bind(c, Self::toggle_fullscreen));
         commands.on_toggle_always_on_top(bind(c, Self::toggle_always_on_top));
         commands.on_crop(bind(c, Self::start_crop));
-        commands.on_wallpaper_center(bind(c, |c| c.set_wallpaper(DWPOS_CENTER)));
-        commands.on_wallpaper_tile(bind(c, |c| c.set_wallpaper(DWPOS_TILE)));
-        commands.on_wallpaper_stretch(bind(c, |c| c.set_wallpaper(DWPOS_STRETCH)));
+        let c_wallpaper = controller.clone();
+        commands.on_set_wallpaper(move |style| c_wallpaper.set_wallpaper(style));
         ui.on_dialog_closed(deferred(c, Self::dialog_closed));
         ui.on_window_activated(bind(c, Self::reload_if_changed));
         ui.on_crop_reset(bind(c, Self::crop_reset));
@@ -972,8 +971,13 @@ impl Controller {
         }
     }
 
-    /// Set as wallpaper: the picture as shown, edits included, goes to a worker thread.
-    fn set_wallpaper(&self, position: DESKTOP_WALLPAPER_POSITION) {
+    /// Set as wallpaper: the picture as shown, edits included, goes to a worker thread. `style` is `AppState.wallpaper-style`.
+    fn set_wallpaper(&self, style: i32) {
+        let position = match style {
+            1 => DWPOS_CENTER,
+            2 => DWPOS_TILE,
+            _ => DWPOS_FIT,
+        };
         if self.dialog_open() {
             return;
         }

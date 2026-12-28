@@ -279,14 +279,17 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Поверх других окон</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Сделать фоном</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>По размеру</value>
+  </data>
   <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
-    <value>Фон рабочего стола: по центру</value>
+    <value>По центру</value>
   </data>
   <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
-    <value>Фон рабочего стола: замостить</value>
-  </data>
-  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
-    <value>Фон рабочего стола: растянуть</value>
+    <value>Замостить</value>
   </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Не удалось установить фон рабочего стола</value>

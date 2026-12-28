@@ -279,14 +279,17 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>始终置顶</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>设为壁纸</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>适应</value>
+  </data>
   <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
-    <value>设为壁纸：居中</value>
+    <value>居中</value>
   </data>
   <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
-    <value>设为壁纸：平铺</value>
-  </data>
-  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
-    <value>设为壁纸：拉伸</value>
+    <value>平铺</value>
   </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>抱歉，无法设置壁纸</value>

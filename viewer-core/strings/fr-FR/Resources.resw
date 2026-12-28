@@ -279,14 +279,17 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Toujours au premier plan</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Fond d'écran</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>Ajusté</value>
+  </data>
   <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
-    <value>Fond d'écran : centré</value>
+    <value>Centré</value>
   </data>
   <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
-    <value>Fond d'écran : en mosaïque</value>
-  </data>
-  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
-    <value>Fond d'écran : étiré</value>
+    <value>Mosaïque</value>
   </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Désolé, impossible de définir le fond d'écran</value>

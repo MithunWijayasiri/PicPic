@@ -279,14 +279,17 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Siempre visible</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Usar como fondo</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
   <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
-    <value>Fondo de pantalla: centrado</value>
+    <value>Centrado</value>
   </data>
   <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
-    <value>Fondo de pantalla: en mosaico</value>
-  </data>
-  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
-    <value>Fondo de pantalla: estirado</value>
+    <value>Mosaico</value>
   </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Lo sentimos, no se pudo establecer el fondo de pantalla</value>

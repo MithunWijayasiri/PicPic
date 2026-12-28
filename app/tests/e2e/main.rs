@@ -225,15 +225,18 @@ fn sets_the_shown_picture_as_wallpaper() {
     let rotated = [2, 0, 3, 1];
     app.wait_shown("the rotated picture", |shown| shown.quarters == rotated);
 
-    app.open_menu("MENU_WALLPAPER_CENTER");
-    app.click_entry("MENU_WALLPAPER_CENTER");
+    app.open_menu("MENU_WALLPAPER");
+    app.click_entry("MENU_WALLPAPER");
     let (first, copy) = wait_wallpaper(&app, None);
     // As shown, though not saved.
     assert_eq!(Shown::find(&copy), Some(Shown { width: 200, height: 320, quarters: rotated }));
 
-    // The next one replaces it.
-    app.open_menu("MENU_WALLPAPER_TILE");
+    // Picking a style sets nothing and keeps the menu open for the entry. The next one replaces the file.
+    app.open_menu("MENU_WALLPAPER");
     app.click_entry("MENU_WALLPAPER_TILE");
+    app.wait_string("MENU_WALLPAPER");
+    assert_eq!(wallpapers(&app), std::slice::from_ref(&first));
+    app.click_entry("MENU_WALLPAPER");
     wait_wallpaper(&app, Some(&first));
 }
 
@@ -246,14 +249,14 @@ fn a_wallpaper_that_cannot_be_written_shows_an_error() {
     // A file where the folder belongs.
     std::fs::create_dir_all(app.local_data().join("PicPic")).expect("create the folder");
     std::fs::write(app.local_data().join("PicPic").join("wallpaper"), b"in the way").expect("write the file");
-    app.open_menu("MENU_WALLPAPER_STRETCH");
-    app.click_entry("MENU_WALLPAPER_STRETCH");
+    app.open_menu("MENU_WALLPAPER");
+    app.click_entry("MENU_WALLPAPER");
     app.wait_string("SYSTEM_WALLPAPER_ERROR");
 }
 
 /// At the smallest window the menu is shorter than its entries: it scrolls to them.
 #[test]
-fn wallpaper_entries_are_reachable_in_the_smallest_window() {
+fn the_wallpaper_entry_is_reachable_in_the_smallest_window() {
     let pictures = Pictures::new();
     let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
     let app = App::start("wallpaper-small", Theme::Dark, Some(&file));
@@ -262,7 +265,7 @@ fn wallpaper_entries_are_reachable_in_the_smallest_window() {
     app.open_menu("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
     app.scroll_menu_down("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
     app.wait("the entry to take the click", |app| {
-        app.click_entry("MENU_WALLPAPER_TILE");
+        app.click_entry("MENU_WALLPAPER");
         (!wallpapers(app).is_empty()).then_some(())
     });
 }
@@ -337,10 +340,11 @@ fn screenshots(prefix: &str, theme: Theme) {
     app.wait_topmost(PIN, true);
     shot("12-always-on-top");
 
-    // The menu scrolls here: its end holds the wallpaper entries.
+    // The menu scrolls here: the wallpaper entry is near its end, shown with another style than the default of "3-menu".
     app.smallest();
     app.open_menu("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
     app.scroll_menu_down("FOOTER_TOOLBAR_TRANSFORM_ROTATE_LEFT");
+    app.click_entry("MENU_WALLPAPER_TILE");
     shot("13-menu-smallest-window");
 }
 

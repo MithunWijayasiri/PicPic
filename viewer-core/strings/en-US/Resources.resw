@@ -279,14 +279,17 @@
   <data name="TITLEBAR_ALWAYS_ON_TOP" xml:space="preserve">
     <value>Always on top</value>
   </data>
+  <data name="MENU_WALLPAPER" xml:space="preserve">
+    <value>Set as wallpaper</value>
+  </data>
+  <data name="MENU_WALLPAPER_FIT" xml:space="preserve">
+    <value>Fit</value>
+  </data>
   <data name="MENU_WALLPAPER_CENTER" xml:space="preserve">
-    <value>Set as wallpaper: centered</value>
+    <value>Centered</value>
   </data>
   <data name="MENU_WALLPAPER_TILE" xml:space="preserve">
-    <value>Set as wallpaper: tiled</value>
-  </data>
-  <data name="MENU_WALLPAPER_STRETCH" xml:space="preserve">
-    <value>Set as wallpaper: stretched</value>
+    <value>Tile</value>
   </data>
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Sorry, the wallpaper could not be set</value>

@@ -27,13 +27,13 @@ export global Commands {
     callback escape();
     callback toggle-fullscreen();
     callback toggle-always-on-top();
-    callback wallpaper-center();
-    callback wallpaper-tile();
-    callback wallpaper-stretch();
+    callback set-wallpaper(int);
 }
 
 // Command availability, set from Rust (ui_state::flags).
 export global AppState {
+    // The choice beside "Set as wallpaper": 0 = fit, 1 = centered, 2 = tile. Kept while the app runs.
+    in-out property <int> wallpaper-style;
     in property <bool> image-commands;
     // Rotate, flip and crop: off for an SVG, which would lose its vector rendering.
     in property <bool> transform;
