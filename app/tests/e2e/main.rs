@@ -315,6 +315,7 @@ fn a_start_without_a_picture_is_never_maximized() {
     assert_eq!(empty.state(), Some(WindowState::Normal));
     // Nor does coming back from the taskbar count as the user's choice.
     empty.minimize();
+    empty.restore();
     assert_eq!(settings.window_state(), WindowState::Maximized);
 
     let app = App::start_in("state-picture", environment, Some(&file));
@@ -405,6 +406,11 @@ fn an_about_launch_opens_the_dialog_where_no_edit_can_be_lost() {
     app.wait_shown("the picture", |_| true);
     app.hand_over(about);
     app.wait_string("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    // The licenses would hide the update that the notification is about.
+    app.click_entry("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    app.wait_string_gone("ABOUT_AUTHOR");
+    app.hand_over(about);
+    app.wait_string("ABOUT_AUTHOR");
     app.press(&[], ESCAPE);
     app.wait_string_gone("ABOUT_LINK_THIRD_PARTY_LICENSES");
 

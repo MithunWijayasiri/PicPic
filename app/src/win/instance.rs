@@ -44,6 +44,7 @@ const LOCK_MS: u32 = 2000;
 /// What the running window does with requests.
 struct Handler {
     accepts: Box<dyn Fn(&Request) -> bool>,
+    show: Box<dyn Fn() -> bool>,
     run: Box<dyn Fn(Request)>,
 }
 
@@ -252,8 +253,13 @@ pub fn mark_used() {
 }
 
 /// From now on `accepts` answers other processes, and `run` gets what it accepted, from the event loop. Requests that came during the start run first.
-pub fn serve(accepts: impl Fn(&Request) -> bool + 'static, run: impl Fn(Request) + 'static) {
-    HANDLER.set(Some(Rc::new(Handler { accepts: Box::new(accepts), run: Box::new(run) })));
+/// `show` brings the window to the front, false when there is none yet. Like `accepts` it is called from the window procedure: neither may evaluate Slint properties.
+pub fn serve(accepts: impl Fn(&Request) -> bool + 'static, show: impl Fn() -> bool + 'static, run: impl Fn(Request) + 'static) {
+    HANDLER.set(Some(Rc::new(Handler {
+        accepts: Box::new(accepts),
+        show: Box::new(show),
+        run: Box::new(run),
+    })));
     run_queue_later();
 }
 
@@ -309,12 +315,15 @@ fn in_time(deadline: u64) -> bool {
     unsafe { GetTickCount64() }.saturating_add(ANSWER_MARGIN_MS) < deadline
 }
 
-/// Decides at once, as another process waits for the answer; the request itself runs later, from the event loop.
+/// Decides at once, as another process waits for the answer; the request itself runs later, from the event loop, except `Show`.
 fn answer((deadline, request): (u64, Request)) -> bool {
+    let handler = HANDLER.with_borrow(Clone::clone);
     // No handler: still starting, nothing is open that could be lost.
     // The time is checked last: a sender that gave up opens the picture itself.
-    let accepted = in_time(deadline) && HANDLER.with_borrow(Clone::clone).is_none_or(|h| (h.accepts)(&request)) && sees_file(&request) && in_time(deadline);
-    if accepted {
+    let accepted = in_time(deadline) && handler.as_ref().is_none_or(|h| (h.accepts)(&request)) && sees_file(&request) && in_time(deadline);
+    // At once: an open native dialog holds back the event loop until it closes.
+    let shown = accepted && request == Request::Show && handler.is_some_and(|h| (h.show)());
+    if accepted && !shown {
         QUEUE.with_borrow_mut(|queue| enqueue(queue, request));
         run_queue_later();
     }

@@ -88,6 +88,8 @@ pub struct Controller {
     close_pending: Cell<bool>,
     /// A Save As dialog or the shell's recycle UI is up (`SavingProcess` in 1.x): a second save or delete queued meanwhile is dropped.
     modal: Cell<bool>,
+    /// A copy of (`dialog-open`, `about-open`) for `busy`.
+    dialogs: Cell<(bool, bool)>,
     strings: Rc<RefCell<Strings>>,
     /// Frame timer of the playing animation. Held here so the controller dropping (or `stop_animation`) ends it.
     anim: slint::Timer,
@@ -112,6 +114,7 @@ impl Controller {
             wallpaper_jobs: Jobs::default(),
             close_pending: Cell::new(false),
             modal: Cell::new(false),
+            dialogs: Cell::default(),
             strings,
             anim: slint::Timer::default(),
             trace: std::env::var_os("PICPIC_TRACE").is_some(),
@@ -152,6 +155,7 @@ impl Controller {
         let c_wallpaper = controller.clone();
         commands.on_set_wallpaper(move |style| c_wallpaper.set_wallpaper(style));
         ui.on_dialog_closed(deferred(c, Self::dialog_closed));
+        ui.on_dialogs_changed(bind(c, Self::copy_dialogs));
         ui.on_window_activated(bind(c, Self::reload_if_changed));
         ui.on_crop_reset(bind(c, Self::crop_reset));
         ui.on_crop_apply(bind(c, Self::crop_apply));
@@ -232,10 +236,18 @@ impl Controller {
         true
     }
 
+    /// Only from the event loop, unlike `busy`.
+    pub fn copy_dialogs(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            self.dialogs.set((ui.get_dialog_open(), ui.get_about_open()));
+        }
+    }
+
     /// What another process has to know before it hands a request over. `closing` is the window's own state.
+    /// Asked from a window procedure, so it must not evaluate Slint properties.
     pub fn busy(&self, closing: bool) -> Busy {
-        let (dialog, about) = self.ui.upgrade().map_or((true, false), |ui| (ui.get_dialog_open(), ui.get_about_open()));
-        // Asked from a window procedure: a borrowed document means that it is changing right now.
+        let (dialog, about) = self.dialogs.get();
+        // A borrowed document means that it is changing right now.
         let (unsaved, cropping, saving) = self.doc.try_borrow().map_or((true, true, true), |doc| {
             let i = doc.inputs();
             (i.modified || doc.pasting(), i.cropping, i.saving)

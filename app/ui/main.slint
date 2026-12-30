@@ -110,6 +110,8 @@ export component MainWindow inherits Window {
     in-out property <bool> about-open;
     // A dialog is up: a new one is dropped (later dialogs join this expression).
     out property <bool> dialog-open: root.error-open || root.settings-open || root.about-open;
+    // `dialog-open` or `about-open` changed: the controller keeps a copy for the window procedure.
+    callback dialogs-changed();
 
     title: root.title-text;
     always-on-top: AppState.always-on-top;
@@ -166,7 +168,11 @@ export component MainWindow inherits Window {
             root.window-activated();
         }
     }
+    changed about-open => {
+        root.dialogs-changed();
+    }
     changed dialog-open => {
+        root.dialogs-changed();
         if !root.dialog-open {
             root.dialog-closed();
         }

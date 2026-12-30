@@ -271,6 +271,11 @@ impl App {
         self.wait_state(WindowState::Minimized);
     }
 
+    pub fn restore(&self) {
+        let _ = unsafe { ShowWindow(self.hwnd().expect("a window"), windows::Win32::UI::WindowsAndMessaging::SW_RESTORE) };
+        self.wait_state(WindowState::Normal);
+    }
+
     /// What the native window is, whatever is saved.
     pub fn state(&self) -> Option<WindowState> {
         let hwnd = self.hwnd()?;

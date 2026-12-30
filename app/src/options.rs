@@ -183,8 +183,10 @@ pub fn show_update_state(ui: &MainWindow, strings: &Strings, state: &State, inst
     refresh_last_check(ui, strings);
 }
 
-/// Opens the About dialog (dropped while another dialog is up) and, when `start_update`, starts the download. Already open: only the download starts.
+/// Opens the About dialog (dropped while another dialog is up) and, when `start_update`, starts the download. Already open: it goes back from the licenses to the update.
 pub fn show_about(ui: &MainWindow, strings: &Strings, updates: &Rc<Updates>, start_update: bool) {
+    updates.find_pending();
+    ui.global::<AboutState>().set_credits(false);
     if !ui.get_about_open() {
         if ui.get_dialog_open() {
             return;

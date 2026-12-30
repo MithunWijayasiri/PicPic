@@ -115,9 +115,16 @@ fn serve_requests(ui: &MainWindow, controller: &Rc<controller::Controller>, stri
     let accepts = Rc::new(move |request: &Request| handover::accepts(request, &c.busy(closing.get())));
     let (weak, c, s, u) = (ui.as_weak(), controller.clone(), strings.clone(), updates.clone());
     let still_accepts = accepts.clone();
+    let show_weak = weak.clone();
+    let show = move || {
+        let Some(hwnd) = show_weak.upgrade().and_then(|ui| frame::hwnd_of(ui.window())) else { return false };
+        instance::activate(hwnd);
+        true
+    };
     let run = move |request: Request| {
         let Some(ui) = weak.upgrade() else { return };
-        // An edit or a dialog can have come first since the answer.
+        // An edit or a dialog can have come first since the answer, even from the request just before this one.
+        c.copy_dialogs();
         if !still_accepts(&request) {
             return instance::relaunch(&request);
         }
@@ -136,7 +143,7 @@ fn serve_requests(ui: &MainWindow, controller: &Rc<controller::Controller>, stri
             Request::Update => options::show_about(&ui, &s.borrow(), &u, true),
         }
     };
-    instance::serve(move |request| accepts(request), run);
+    instance::serve(move |request| accepts(request), show, run);
 }
 
 fn main() -> Result<(), slint::PlatformError> {
@@ -245,7 +252,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let start_update = matches!(launch, Launch::Update);
     let from_toast = matches!(launch, Launch::Update | Launch::About);
-    if let Launch::File(path) = launch {
+    if with_picture && let Launch::File(path) = launch {
         controller.open_startup(path);
     }
     serve_requests(&ui, &controller, &strings, &updates, closing);
