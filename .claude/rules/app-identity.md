@@ -8,6 +8,7 @@ paths:
   - "app/Cargo.toml"
   - "installer/**"
   - ".github/workflows/build.yml"
+  - ".github/workflows/release.yml"
   - "viewer-core/src/association.rs"
   - "viewer-core/src/settings.rs"
 ---
@@ -22,4 +23,5 @@ Name, exe, registry keys, install folder, URI protocol, toast id (`AUMID`) and u
 - `FEED_URL` and `PUBLIC_KEY` in `feed.rs` belong together. Both are PicPic's own: a setup verifies only when signed with the owner's secret key.
 - The test keys and `app/src/testdata/` are throwaway: a new setup name or test payload → new key pair with minisign 2.x, and delete its secret key.
 - The updater runs a setup only after its minisign signature and file name check out. Never weaken or skip that.
+- Asset names, tag `v<version>`, `latest.json` and the signature file (`.minisig2`) are written by `release.yml` and read by `feed.rs` and `updates.rs` → change both sides together.
 - Signing secret key: never in the repo, logs or chat. Only in GitHub Actions secrets and the owner's backup.
