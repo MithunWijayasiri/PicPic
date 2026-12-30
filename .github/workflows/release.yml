@@ -49,10 +49,11 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           [[ $GITHUB_REF == refs/heads/main ]] || { echo "::error::run this on main"; exit 1; }
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION"; then
-            echo "::error::v$VERSION exists: raise the version in Cargo.toml"
-            exit 1
-          fi
+          tag=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" || tag=$?
+          [[ $tag -ne 0 ]] || { echo "::error::v$VERSION exists: raise the version in Cargo.toml"; exit 1; }
+          # 2: no such tag. Anything else: the question was not answered.
+          [[ $tag -eq 2 ]] || { echo "::error::could not look up the tag v$VERSION"; exit 1; }
           passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq length)
           [[ $passed -gt 0 ]] || { echo "::error::CI has not passed on $GITHUB_SHA"; exit 1; }
 
@@ -84,7 +85,7 @@ jobs:
           MINISIGN_VERSION: 2.0.1
           MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
         run: |
-          curl -fsSL --retry 5 -o "$RUNNER_TEMP/minisign.tar.gz" "https://github.com/jedisct1/minisign/releases/download/$MINISIGN_VERSION/minisign-$MINISIGN_VERSION-linux.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/minisign.tar.gz" "https://github.com/jedisct1/minisign/releases/download/$MINISIGN_VERSION/minisign-$MINISIGN_VERSION-linux.tar.gz"
           echo "$MINISIGN_SHA256  $RUNNER_TEMP/minisign.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/minisign.tar.gz" -C "$RUNNER_TEMP" minisign-linux/x86_64/minisign
           echo "$RUNNER_TEMP/minisign-linux/x86_64" >> "$GITHUB_PATH"
@@ -114,7 +115,9 @@ jobs:
         working-directory: release
         env:
           MINISIGN_PASSWORD: ${{ github.event_name == 'pull_request' && 'test' || secrets.MINISIGN_PASSWORD }}
-        run: minisign -S -s "$RUNNER_TEMP/minisign2.key" -m "PicPic-$VERSION-setup.exe" <<< "$MINISIGN_PASSWORD"
+        run: |
+          [[ -n $MINISIGN_PASSWORD ]] || { echo "::error::the secret MINISIGN_PASSWORD is not set"; exit 1; }
+          minisign -S -s "$RUNNER_TEMP/minisign2.key" -m "PicPic-$VERSION-setup.exe" <<< "$MINISIGN_PASSWORD"
 
       - name: Delete the key
         if: always()
@@ -146,7 +149,7 @@ jobs:
           for name in libheif libde265; do
             url=$(grep -oE "https://\S+/$name-[0-9.]+\.tar\.gz" "$notices")
             hash=$(grep -A1 -F "$url" "$notices" | sed -n 's/^ *SHA-256 //p')
-            curl -fsSL --retry 5 -O "$url"
+            curl -fsSL --retry 5 --retry-all-errors -O "$url"
             echo "$hash  ${url##*/}" | sha256sum --check
           done
 
@@ -187,10 +190,11 @@ jobs:
       - name: Create the draft
         run: |
           # Also finds a draft, which has no tag yet.
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          if found=$(gh release view "$TAG" 2>&1); then
             echo "::error::a release or draft $TAG exists: delete the draft first"
             exit 1
           fi
+          [[ $found == "release not found" ]] || { echo "::error::could not look up the release $TAG: $found"; exit 1; }
           cat > notes.md <<EOF
           Download \`PicPic-$VERSION-setup.exe\` and run it, or unzip \`PicPic-$VERSION-portable.zip\` into a folder you will keep. PicPic needs Windows 10 version 1809 or later, 64-bit (x64).
 
