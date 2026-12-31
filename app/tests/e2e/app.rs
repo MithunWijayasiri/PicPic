@@ -418,6 +418,12 @@ impl App {
         self.hit(&self.find("Text", text)?)
     }
 
+    /// Width of a text shown as such, in logical px.
+    pub fn text_width(&self, text: &str) -> Option<f64> {
+        let element = self.find("Text", text)?;
+        self.try_call("get_element_properties", json!({ "elementHandle": element })).ok()?["size"]["width"].as_f64()
+    }
+
     fn hit(&self, element: &Value) -> Option<u32> {
         let properties = self.try_call("get_element_properties", json!({ "elementHandle": element })).ok()?;
         // Zeros are left out of the answer.
