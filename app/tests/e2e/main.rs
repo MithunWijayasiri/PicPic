@@ -72,6 +72,20 @@ fn next_and_previous_walk_the_folder() {
     shows(0);
 }
 
+/// The name in the bar was once cut off at the width of the "Loading" text before it, whatever its length.
+#[test]
+fn the_file_name_gets_the_width_it_needs() {
+    let pictures = Pictures::new();
+    let short = pictures.add("1.png", 320, 200, [0, 1, 2, 3]);
+    let long = "2 with a longer name.png";
+    pictures.add(long, 320, 200, [3, 2, 1, 0]);
+    let app = App::start("name", Theme::Dark, Some(&short));
+    let short = app.wait("the short name", |app| app.text_width("1.png"));
+    app.hover_picture();
+    app.click("FOOTER_TOOLBAR_IMAGE_NEXT");
+    app.wait("more room for the long name", |app| app.text_width(long).filter(|&width| width > short * 2.0));
+}
+
 /// The buttons of the bar reach the app; the rest of it is the window's caption, so it drags, maximizes and has the system menu.
 #[test]
 fn bar_buttons_are_clickable_and_the_rest_drags() {
