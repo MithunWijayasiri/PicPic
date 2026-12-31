@@ -132,6 +132,7 @@ impl Picture {
         temp.as_file().sync_all()?;
         temp.persist(path).map_err(|e| SaveError::Io(e.error))?;
         self.modified = false;
+        self.partial = false;
         Ok(())
     }
 
@@ -139,19 +140,21 @@ impl Picture {
         let frames = self.frames();
         let pixels: &RgbaImage = &frames[0].pixels;
         let (w, h) = pixels.dimensions();
+        // Formats written without the profile get sRGB pixels.
         match ext {
-            ".jxl" => out.write_all(&encode_jxl(pixels).map_err(SaveError::Encode)?)?,
+            ".jxl" => out.write_all(&encode_jxl(&self.in_srgb(pixels)).map_err(SaveError::Encode)?)?,
             ".jpg" => on_white(pixels).write_with_encoder(self.with_metadata(JpegEncoder::new_with_quality(&mut *out, quality), JPEG_MAX_EXIF, JPEG_MAX_ICC))?,
+            ".png" if frames.len() > 1 => self.encode_animated_png(frames, out).map_err(|e| SaveError::Encode(format!("animated PNG: {e}")))?,
             ".png" => pixels.write_with_encoder(self.with_metadata(PngEncoder::new(&mut *out), usize::MAX, usize::MAX))?,
-            ".bmp" => pixels.write_to(&mut *out, ImageFormat::Bmp)?,
-            ".tga" => pixels.write_to(&mut *out, ImageFormat::Tga)?,
+            ".bmp" => self.in_srgb(pixels).write_to(&mut *out, ImageFormat::Bmp)?,
+            ".tga" => self.in_srgb(pixels).write_to(&mut *out, ImageFormat::Tga)?,
             // The image crate's TIFF encoder takes the ICC profile but has no EXIF support.
             ".tiff" => pixels.write_with_encoder(self.with_metadata(TiffEncoder::new(&mut *out), usize::MAX, usize::MAX))?,
             ".gif" => {
                 // The default quantizer speed (1) is the slowest; the gif crate documents 10 as a good speed/quality compromise.
                 let mut enc = GifEncoder::new_with_speed(&mut *out, 10);
                 enc.set_repeat(Repeat::Infinite)?;
-                enc.encode_frames(frames.iter().map(|f| image::Frame::from_parts(f.pixels.clone(), 0, 0, Delay::from_numer_denom_ms(f.delay_ms, 1))))?;
+                enc.encode_frames(frames.iter().map(|f| image::Frame::from_parts(self.in_srgb(&f.pixels).into_owned(), 0, 0, Delay::from_numer_denom_ms(f.delay_ms, 1))))?;
                 drop(enc);
             }
             ".webp" => {
@@ -160,18 +163,46 @@ impl Picture {
                 } else {
                     webp::Encoder::from_rgba(pixels.as_raw(), w, h).encode_simple(false, f32::from(quality)).map_err(|e| SaveError::Encode(format!("{e:?}")))?.to_vec()
                 };
-                out.write_all(&metadata::add_webp_chunks(bare, w, h, self.icc.as_deref(), self.exif.as_deref()))?;
+                out.write_all(&metadata::add_webp_chunks(bare, w, h, self.icc_profile(), self.exif.as_deref()))?;
             }
             _ => return Err(SaveError::UnsupportedFormat(ext.to_string())),
         }
         Ok(())
     }
 
+    /// Animated PNG looping forever. Each frame after the first holds only the rectangle that changed, drawn over the frame before.
+    fn encode_animated_png(&self, frames: &[Frame], out: &mut impl Write) -> Result<(), png::EncodingError> {
+        let (w, h) = frames[0].pixels.dimensions();
+        let mut info = png::Info::with_size(w, h);
+        info.color_type = png::ColorType::Rgba;
+        info.bit_depth = png::BitDepth::Eight;
+        info.icc_profile = self.icc_profile().map(Into::into);
+        info.exif_metadata = self.exif.as_deref().map(Into::into);
+        let mut encoder = png::Encoder::with_info(out, info)?;
+        encoder.set_animated(u32::try_from(frames.len()).unwrap_or(u32::MAX), 0)?;
+        encoder.set_filter(png::Filter::Adaptive);
+        let mut writer = encoder.write_header()?;
+        let mut previous: Option<&RgbaImage> = None;
+        for f in frames {
+            let (x, y, fw, fh) = previous.map_or((0, 0, w, h), |p| changed_rect(p, &f.pixels));
+            // Back to the corner first: the new size is checked against the position of the frame before.
+            writer.reset_frame_position()?;
+            writer.set_frame_dimension(fw, fh)?;
+            writer.set_frame_position(x, y)?;
+            // Milliseconds, or whole seconds when they do not fit.
+            let (num, den) = u16::try_from(f.delay_ms).map_or_else(|_| (u16::try_from(f.delay_ms / 1000).unwrap_or(u16::MAX), 1), |ms| (ms, 1000));
+            writer.set_frame_delay(num, den)?;
+            writer.write_image_data(imageops::crop_imm(&f.pixels, x, y, fw, fh).to_image().as_raw())?;
+            previous = Some(&f.pixels);
+        }
+        writer.finish()
+    }
+
     /// Hands the picture's metadata to an encoder. A blob over the format's limit is left out rather than failing the save or writing a corrupt file.
     fn with_metadata<E: ImageEncoder>(&self, mut encoder: E, max_exif: usize, max_icc: usize) -> E {
         // Unsupported (TIFF EXIF) is the only error these setters return: the save goes on without it.
-        if let Some(icc) = self.icc.as_ref().filter(|b| b.len() <= max_icc) {
-            let _ = encoder.set_icc_profile(icc.clone());
+        if let Some(icc) = self.icc_profile().filter(|b| b.len() <= max_icc) {
+            let _ = encoder.set_icc_profile(icc.to_vec());
         }
         if let Some(exif) = self.exif.as_ref().filter(|b| b.len() <= max_exif) {
             let _ = encoder.set_exif_metadata(exif.clone());
@@ -180,7 +211,18 @@ impl Picture {
     }
 }
 
-/// Lossy animated WebP, looping forever, with the still encoder's quality mapping.
+/// Smallest rectangle (x, y, w, h) holding every pixel that differs between two images of the same size; one pixel when none does, as a
+/// PNG frame cannot be empty.
+fn changed_rect(a: &RgbaImage, b: &RgbaImage) -> (u32, u32, u32, u32) {
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for (x, y, p) in b.enumerate_pixels() {
+        if a.get_pixel(x, y) != p {
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+        }
+    }
+    if x0 > x1 { (0, 0, 1, 1) } else { (x0, y0, x1 - x0 + 1, y1 - y0 + 1) }
+}
+
 /// JPEG has no alpha: composite over white. Dropping it (as 1.x did) shows whatever colour hides under transparent pixels.
 fn on_white(pixels: &RgbaImage) -> image::RgbImage {
     image::RgbImage::from_fn(pixels.width(), pixels.height(), |x, y| {
@@ -190,6 +232,7 @@ fn on_white(pixels: &RgbaImage) -> image::RgbImage {
     })
 }
 
+/// Lossy animated WebP, looping forever, with the still encoder's quality mapping.
 fn encode_animated_webp(frames: &[Frame], quality: u8) -> Result<Vec<u8>, SaveError> {
     let err = |e: String| SaveError::Encode(format!("animated WebP: {e}"));
     let (w, h) = frames[0].pixels.dimensions();
@@ -215,6 +258,7 @@ fn encode_animated_webp(frames: &[Frame], quality: u8) -> Result<Vec<u8>, SaveEr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picture::color::Profile;
     use image::ImageDecoder;
     use std::io::Cursor;
 
@@ -222,6 +266,42 @@ mod tests {
     fn jpeg_composites_transparency_on_white() {
         let pixels = RgbaImage::from_fn(3, 1, |x, _| image::Rgba([[0, 128, 0, 0], [0, 0, 0, 128], [10, 20, 30, 255]][x as usize]));
         assert_eq!(on_white(&pixels).into_raw(), [255, 255, 255, 127, 127, 127, 10, 20, 30]);
+    }
+
+    #[test]
+    fn changed_rect_bounds_the_differences() {
+        let a = RgbaImage::new(8, 6);
+        let mut b = a.clone();
+        assert_eq!(changed_rect(&a, &b), (0, 0, 1, 1));
+        b.put_pixel(2, 4, image::Rgba([0, 0, 0, 1]));
+        assert_eq!(changed_rect(&a, &b), (2, 4, 1, 1));
+        b.put_pixel(7, 1, image::Rgba([9, 0, 0, 0]));
+        assert_eq!(changed_rect(&a, &b), (2, 1, 6, 4));
+    }
+
+    #[test]
+    fn animated_png_round_trips_partial_and_transparent_frames() {
+        let blank = RgbaImage::from_pixel(64, 48, image::Rgba([10, 20, 30, 255]));
+        let with = |x, y, p| {
+            let mut img = blank.clone();
+            img.put_pixel(x, y, image::Rgba(p));
+            img
+        };
+        // A pixel that turns transparent, one in the far corner after it, a frame equal to the one before, a delay over 65 s.
+        let images = [blank.clone(), with(5, 6, [0, 0, 0, 0]), with(63, 47, [1, 2, 3, 128]), with(63, 47, [1, 2, 3, 128]), blank.clone()];
+        let delays = [40, 70, 33, 1000, 70_000];
+        let mut pic = Picture::from_rgba(blank.clone(), 32);
+        pic.profile = Some(Profile::new([&[0; 16][..], b"RGB ", &[0; 20]].concat()));
+        pic.frames = images.iter().zip(delays).map(|(i, delay_ms)| Frame { pixels: i.clone(), delay_ms }).collect();
+        pic.modified = true;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.png");
+        pic.save(&path, ".png", None).unwrap();
+        let back = crate::picture::load_path(&path).unwrap();
+        assert!(!back.partial());
+        assert_eq!(back.icc_profile(), pic.icc_profile());
+        assert_eq!(back.frames.iter().map(|f| f.delay_ms).collect::<Vec<_>>(), delays);
+        assert!(back.frames.iter().zip(&images).all(|(f, i)| f.pixels == *i));
     }
 
     #[test]
@@ -251,7 +331,7 @@ mod tests {
                 delay_ms,
             });
         }
-        pic.icc = Some(b"icc!".to_vec());
+        pic.profile = Some(Profile::new(b"icc!".to_vec()));
         pic.exif = Some(b"II*\0exif".to_vec());
         let mut bytes = Cursor::new(Vec::new());
         pic.encode(".webp", 90, &mut bytes).unwrap();
