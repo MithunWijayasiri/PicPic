@@ -29,6 +29,14 @@ pub fn buffer_of(pixels: &RgbaImage) -> Buffer {
     Buffer::clone_from_slice(pixels.as_raw(), pixels.width(), pixels.height())
 }
 
+/// Like `buffer_of` for `pixels`, a frame of `picture`, converted to sRGB when its profile asks for it.
+pub fn srgb_buffer(picture: &Picture, pixels: &RgbaImage) -> Buffer {
+    let Some(to_srgb) = picture.to_srgb() else { return buffer_of(pixels) };
+    let mut buffer = Buffer::new(pixels.width(), pixels.height());
+    to_srgb.convert_into(pixels, buffer.make_mut_bytes());
+    buffer
+}
+
 type FullSource = Box<dyn Fn() -> Option<Buffer>>;
 
 thread_local! {
@@ -50,6 +58,17 @@ fn level_sizes(w: u32, h: u32) -> Vec<(u32, u32)> {
 /// Screen px per raster px for a view zoom in display units (they differ for a scalable picture: SVG units against its raster).
 fn raster_zoom(zoom: f32, display: (u32, u32), raster: (u32, u32)) -> f32 {
     if raster.0 == 0 { zoom } else { zoom * display.0 as f32 / raster.0 as f32 }
+}
+
+/// Units of the view math per logical px. Bitmaps are laid out in physical px, so 100% is one image pixel per screen pixel whatever the
+/// Windows scaling; a scalable picture stays in logical px, where 100% is its declared size.
+fn view_units(scalable: bool, scale_factor: f32) -> f32 {
+    if scalable { 1.0 } else { scale_factor }
+}
+
+/// Logical px position of a coordinate in view units. A bitmap lands on a whole physical pixel, or it would be resampled at 100%.
+fn logical_pos(pos: f32, scalable: bool, units: f32) -> f32 {
+    if scalable { pos } else { pos.round() / units }
 }
 
 /// First level that fits in a texture (the last one when none does, which cannot happen for realistic sizes).
@@ -223,11 +242,15 @@ impl ImageHost {
             let whole = total.trunc();
             h.wheel_rest.set(total - whole);
             if whole != 0.0 {
-                h.update(|v, image, view, max| viewport::wheel(v, whole as i32, (x, y), image, view, max));
+                let units = h.units();
+                h.update(|v, image, view, max| viewport::wheel(v, whole as i32, (x * units, y * units), image, view, max));
             }
         });
         let h = host.clone();
-        ui.on_view_drag(move |dx, dy| h.unlocked_update(|v, image, view, max| viewport::pan(v, dx, dy, image, view, max)));
+        ui.on_view_drag(move |dx, dy| {
+            let units = h.units();
+            h.unlocked_update(|v, image, view, max| viewport::pan(v, dx * units, dy * units, image, view, max));
+        });
         let h = host.clone();
         ui.on_view_resized(move || h.resized());
         let commands = ui.global::<Commands>();
@@ -259,17 +282,24 @@ impl ImageHost {
         }
     }
 
-    /// Current zoom in screen px per raster px (not display unit), 1.0 without an image.
+    /// `view_units` of the shown picture.
+    fn units(&self) -> f32 {
+        let scale = self.ui.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
+        view_units(self.state.borrow().scalable, scale)
+    }
+
+    /// Current zoom in logical px per raster px (not display unit), 1.0 without an image.
     pub fn zoom(&self) -> f32 {
+        let units = self.units();
         let s = self.state.borrow();
-        s.view.map_or(1.0, |v| raster_zoom(v.zoom, s.image, s.raster))
+        s.view.map_or(1.0, |v| raster_zoom(v.zoom, s.image, s.raster) / units)
     }
 
     /// Where the crop selection may go, in raster pixels: the area above the cropper panel, and at least the image.
     pub fn crop_bounds(&self) -> Bounds {
         let Some(ui) = self.ui.upgrade() else { return Bounds::image((0, 0)) };
         let ((ox, oy), view_size) = self.area(&ui);
-        let above = viewport::inset((ui.get_view_width(), ui.get_view_height()), ui.global::<CropLayout>().get_bottom_inset());
+        let above = self.above_panel(&ui);
         let s = self.state.borrow();
         let Some(view) = s.view else { return Bounds::image(s.raster) };
         let (x, y, _, _) = viewport::image_rect(view, s.image, view_size);
@@ -290,16 +320,16 @@ impl ImageHost {
         }
     }
 
-    /// Displays `pixels` at the fit zoom. Smaller levels are built on a worker thread and attached when ready.
+    /// Displays `picture` at the fit zoom. Smaller levels are built on a worker thread and attached when ready.
     pub fn show(&self, picture: &Picture) {
         *self.vector.borrow_mut() = picture.vector().cloned();
-        self.show_with(picture.current(), picture.display_size(), picture.scalable(), true);
+        self.show_with(srgb_buffer(picture, picture.current()), picture.display_size(), picture.scalable(), true);
     }
 
     /// Like `show` for a picture that will be played: level 0 only, so `set_frame` can swap the pixels without a pyramid to rebuild.
-    pub fn show_animated(&self, pixels: &RgbaImage) {
+    pub fn show_animated(&self, picture: &Picture) {
         *self.vector.borrow_mut() = None;
-        self.show_with(pixels, pixels.dimensions(), false, false);
+        self.show_with(srgb_buffer(picture, picture.current()), picture.display_size(), false, false);
     }
 
     /// Replaces the displayed pixels of an animated picture, keeping zoom and offsets. Ignored when the size differs from the shown image.
@@ -317,16 +347,15 @@ impl ImageHost {
         }
     }
 
-    fn show_with(&self, pixels: &RgbaImage, display: (u32, u32), scalable: bool, pyramid: bool) {
-        let (w, h) = pixels.dimensions();
+    /// `buffer` is shared by level 0 and the pyramid worker (reference counted).
+    fn show_with(&self, buffer: Buffer, display: (u32, u32), scalable: bool, pyramid: bool) {
+        let (w, h) = (buffer.width(), buffer.height());
         if w == 0 || h == 0 {
             return self.clear();
         }
         self.drop_overlay();
         let sizes = if pyramid { level_sizes(w, h) } else { vec![(w, h)] };
         let first = first_displayable(&sizes);
-        // One copy of the pixels, shared by level 0 and the worker (reference counted).
-        let buffer = buffer_of(pixels);
         let mut levels = vec![None; sizes.len()];
         if first == 0 {
             levels[0] = Some(Image::from_rgba8(buffer.clone()));
@@ -417,15 +446,21 @@ impl ImageHost {
         self.update(|v, _, _, _| v);
     }
 
-    /// The area the image is placed in (logical px): its top-left corner in the view and its size. While locked, the part above the
+    /// The area the image is placed in (view units, see `view_units`): its top-left corner in the view and its size. While locked, the part above the
     /// cropper panel less `CROP_MARGIN` on each side.
     fn area(&self, ui: &MainWindow) -> ((f32, f32), (f32, f32)) {
-        let view_size = (ui.get_view_width(), ui.get_view_height());
         if !self.locked.get() {
-            return ((0.0, 0.0), view_size);
+            let units = self.units();
+            return ((0.0, 0.0), (ui.get_view_width() * units, ui.get_view_height() * units));
         }
-        let (size, origin) = viewport::margin(viewport::inset(view_size, ui.global::<CropLayout>().get_bottom_inset()), CROP_MARGIN);
+        let (size, origin) = viewport::margin(self.above_panel(ui), CROP_MARGIN);
         (origin, size)
+    }
+
+    /// Size of the view above the cropper panel, in view units.
+    fn above_panel(&self, ui: &MainWindow) -> (f32, f32) {
+        let units = self.units();
+        viewport::inset((ui.get_view_width() * units, ui.get_view_height() * units), ui.global::<CropLayout>().get_bottom_inset() * units)
     }
 
     /// Removes the overlay; a render still in flight is dropped by the id change.
@@ -505,6 +540,7 @@ impl ImageHost {
         let Some(ui) = self.ui.upgrade() else { return };
         let ((ox, oy), view_size) = self.area(&ui);
         let scale = ui.window().scale_factor();
+        let units = self.units();
         let mut s = self.state.borrow_mut();
         if s.levels.is_empty() {
             return;
@@ -515,7 +551,7 @@ impl ImageHost {
         let view = viewport::clamp(next(current, image, view_size, max), image, view_size, max);
         s.view = Some(view);
         let (x, y, w, h) = viewport::image_rect(view, image, view_size);
-        let want = viewport::level_for(raster_zoom(view.zoom, image, raster) * scale, s.levels.len());
+        let want = viewport::level_for(raster_zoom(view.zoom, image, raster) * scale / units, s.levels.len());
         if want == 0
             && s.levels[0].is_none()
             && raster.0.max(raster.1) <= MAX_TEXTURE
@@ -536,10 +572,10 @@ impl ImageHost {
             s.levels[0] = None;
         }
         drop(s);
-        ui.set_view_x(ox + x);
-        ui.set_view_y(oy + y);
-        ui.set_view_w(w);
-        ui.set_view_h(h);
+        ui.set_view_x(logical_pos(ox + x, scalable, units));
+        ui.set_view_y(logical_pos(oy + y, scalable, units));
+        ui.set_view_w(w / units);
+        ui.set_view_h(h / units);
         ui.set_view_smooth(scalable || view.zoom < 4.0);
         if let Some(source) = source {
             ui.set_view_source(source);
@@ -571,6 +607,21 @@ mod tests {
             true
         });
         out
+    }
+
+    #[test]
+    fn actual_size_is_physical_pixels_for_bitmaps_only() {
+        let image = (1000, 501);
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let units = view_units(false, scale);
+            let view = (1600.0 * units, 900.0 * units);
+            let (_, y, w, _) = viewport::image_rect(viewport::centered(1.0, image, view, viewport::MAX_ZOOM), image, view);
+            assert!((w / units * scale - 1000.0).abs() < 0.01, "{scale}");
+            let physical = logical_pos(y, false, units) * scale;
+            assert!((physical - physical.round()).abs() < 0.01, "{scale}: {physical}");
+        }
+        assert_eq!(view_units(true, 1.5), 1.0);
+        assert_eq!(logical_pos(10.4, true, 1.0), 10.4);
     }
 
     #[test]

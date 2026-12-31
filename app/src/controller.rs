@@ -20,7 +20,7 @@ use crate::crop::{self, Handle, Sel};
 use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver, Source, Stamp, frame_delay, next_icon_index, quality_for, reveal_offset, save_route, stamp};
 use crate::file_info;
 use crate::handover::Busy;
-use crate::image_host::{ImageHost, buffer_of};
+use crate::image_host::{ImageHost, buffer_of, srgb_buffer};
 use crate::jobs::Jobs;
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell, wallpaper};
 use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, window_title};
@@ -125,7 +125,8 @@ impl Controller {
             let c = weak.upgrade()?;
             // Not available while a caller holds the document or took the picture out: the host then shows a smaller level.
             let doc = c.doc.try_borrow().ok()?;
-            Some(buffer_of(doc.picture.as_ref()?.current()))
+            let picture = doc.picture.as_ref()?;
+            Some(srgb_buffer(picture, picture.current()))
         });
         let commands = ui.global::<Commands>();
         let c = &controller;
@@ -432,7 +433,7 @@ impl Controller {
         let picture = self.doc.borrow_mut().picture.take();
         let show_start = requested.map(|_| Instant::now());
         match &picture {
-            Some(p) if p.is_animated() => self.host.show_animated(p.current()),
+            Some(p) if p.is_animated() => self.host.show_animated(p),
             Some(p) => self.host.show(p),
             None => self.host.clear(),
         }
@@ -707,7 +708,7 @@ impl Controller {
         let animated = picture.is_animated();
         if animated {
             self.stop_animation();
-            self.host.show_animated(picture.current());
+            self.host.show_animated(&picture);
         } else {
             self.host.show(&picture);
         }
@@ -719,7 +720,7 @@ impl Controller {
         }
     }
 
-    /// `Context.Save`: overwrites the file in place, or routes to Save As (pasted content, svg, ico).
+    /// `Context.Save`: overwrites the file in place, or routes to Save As (pasted content, svg, ico, files whose other pages or frames would be lost).
     fn save(&self) {
         if self.dialog_open() {
             return;
@@ -729,7 +730,8 @@ impl Controller {
         }
         let route = {
             let doc = self.doc.borrow();
-            save_route(doc.picture.as_ref().is_some_and(Picture::modified), doc.path.as_deref())
+            let picture = doc.picture.as_ref();
+            save_route(picture.is_some_and(Picture::modified), picture.is_some_and(Picture::partial), doc.path.as_deref())
         };
         match route {
             Route::Nothing => {}
@@ -874,7 +876,7 @@ impl Controller {
         let (pixels, name) = {
             let doc = self.doc.borrow();
             let Some(picture) = doc.picture.as_ref() else { return };
-            (picture.current().clone(), self.print_name(&doc))
+            (picture.current_srgb().into_owned(), self.print_name(&doc))
         };
         if let Some(Err(e)) = self.exclusive(move || print::print(hwnd, pixels, &name)) {
             eprintln!("cannot print the image: {e}");
@@ -901,7 +903,7 @@ impl Controller {
         if let Some(path) = doc.path.as_deref().filter(|p| !picture.modified() && photo_print::prints_as_is(p) && exists(p)) {
             return Ok(path.to_path_buf());
         }
-        photo_print::write_temp(picture.current(), &self.print_name(&doc))
+        photo_print::write_temp(&picture.current_srgb(), &self.print_name(&doc))
     }
 
     /// Job and file name of a print: the file's name, or the pasted-content text.
@@ -1017,7 +1019,7 @@ impl Controller {
         let pixels = {
             let doc = self.doc.borrow();
             let allowed = ui_state::flags(&doc.inputs()).image_commands;
-            doc.picture.as_ref().filter(|_| allowed).map(|p| p.current().clone())
+            doc.picture.as_ref().filter(|_| allowed).map(|p| p.current_srgb().into_owned())
         };
         let Some(pixels) = pixels else { return };
         self.wallpaper_jobs.run(move || {
@@ -1061,7 +1063,7 @@ impl Controller {
             let Some(p) = doc.picture.as_ref().filter(|p| p.is_animated()) else { return };
             let frames = p.frames();
             let index = if index < frames.len() { index } else { 0 };
-            (index, buffer_of(&frames[index].pixels))
+            (index, srgb_buffer(p, &frames[index].pixels))
         };
         self.host.set_frame(buffer.1);
         self.schedule_frame(buffer.0);
