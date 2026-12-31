@@ -10,6 +10,7 @@ mod file_info;
 mod fonts;
 mod frame;
 mod geometry;
+mod handover;
 mod hit_test;
 mod image_host;
 mod install;
@@ -24,6 +25,7 @@ mod viewport;
 mod win {
     pub mod clipboard;
     pub mod dialogs;
+    pub mod instance;
     pub mod locale;
     pub mod photo_print;
     pub mod print;
@@ -34,12 +36,16 @@ mod win {
 
 use slint::ComponentHandle;
 use slint::platform::WindowEvent;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use viewer_core::culture::{Strings, resolve_language};
-use viewer_core::settings::{Backdrop, Settings, Theme as ThemeSetting, WindowState};
+use viewer_core::settings::{Backdrop, OpenIn, Settings, Theme as ThemeSetting, WindowState};
 use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use windows::core::PWSTR;
+
+use handover::Request;
+use launch::Launch;
+use win::instance;
 
 slint::include_modules!();
 
@@ -103,10 +109,58 @@ pub(crate) fn choose_theme(ui: &MainWindow, setting: ThemeSetting) {
     apply_theme(ui, setting);
 }
 
+/// Runs what other processes hand over to this window.
+fn serve_requests(ui: &MainWindow, controller: &Rc<controller::Controller>, strings: &Rc<RefCell<Strings>>, updates: &Rc<updates::Updates>, closing: Rc<Cell<bool>>) {
+    let c = controller.clone();
+    let accepts = Rc::new(move |request: &Request| handover::accepts(request, &c.busy(closing.get())));
+    let (weak, c, s, u) = (ui.as_weak(), controller.clone(), strings.clone(), updates.clone());
+    let still_accepts = accepts.clone();
+    let show_weak = weak.clone();
+    let show = move || {
+        let Some(hwnd) = show_weak.upgrade().and_then(|ui| frame::hwnd_of(ui.window())) else { return false };
+        instance::activate(hwnd);
+        true
+    };
+    let run = move |request: Request| {
+        let Some(ui) = weak.upgrade() else { return };
+        // An edit or a dialog can have come first since the answer, even from the request just before this one.
+        c.copy_dialogs();
+        if !still_accepts(&request) {
+            return instance::relaunch(&request);
+        }
+        if let Some(hwnd) = frame::hwnd_of(ui.window()) {
+            instance::activate(hwnd);
+        }
+        match request {
+            Request::Open(ref path) => {
+                // Gone since the answer, or a save came first.
+                if !c.open_path(path) {
+                    instance::relaunch(&request);
+                }
+            }
+            Request::Show => {}
+            Request::About => options::show_about(&ui, &s.borrow(), &u, false),
+            Request::Update => options::show_about(&ui, &s.borrow(), &u, true),
+        }
+    };
+    instance::serve(move |request| accepts(request), show, run);
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     #[cfg(feature = "e2e")]
     e2e::redirect_registry();
     if install::run_setup_action() {
+        return Ok(());
+    }
+    // Paths may be relative and non-ASCII: kept as OsString, made absolute by the request or the document.
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let launch = launch::parse_launch(&args);
+    // Checked here, not in the running window: a slow network folder must not block that one.
+    let with_picture = matches!(&launch, Launch::File(path) if path.is_file());
+    // A path that leads nowhere stays in this process.
+    let request = Request::of(&launch).filter(|r| with_picture || !matches!(r, Request::Open(_)));
+    // Before anything is shown, and before the update check and the toast cleanup below.
+    if instance::hand_over_or_claim(request.as_ref().filter(|_| Settings::app().open_in() == OpenIn::SameWindow)) {
         return Ok(());
     }
     let default_backend = || slint::BackendSelector::new().backend_name("winit".into()).renderer_name("skia-software".into()).select();
@@ -130,15 +184,14 @@ fn main() -> Result<(), slint::PlatformError> {
     let tr = strings.clone();
     ui.global::<Tr>().on_lookup(move |key, _| tr.borrow().get(&key).into());
     let saved = geometry::load(&settings);
-    geometry::apply(ui.window(), &saved);
-    // As 1.x: a saved Minimized state comes back as Normal.
-    let state = if saved.state == WindowState::Maximized { WindowState::Maximized } else { WindowState::Normal };
-    if state == WindowState::Normal
+    let state = geometry::start_state(saved.state, with_picture);
+    geometry::apply(ui.window(), &saved, state);
+    if saved.state == WindowState::Minimized
         && let Err(e) = settings.set_window_state(state)
     {
         eprintln!("cannot save the window state: {e}");
     }
-    frame::track_geometry(geometry::Tracker::new(state), settings);
+    frame::track_geometry(geometry::Tracker::new(saved.state, state), settings);
     // Same path as the caption close button, so the geometry is flushed.
     let weak = ui.as_weak();
     ui.global::<Commands>().on_quit(move || {
@@ -185,24 +238,24 @@ fn main() -> Result<(), slint::PlatformError> {
         },
     );
     options::install(&ui, &strings, &updates, move || c.language_changed());
-    let c = controller.clone();
+    let closing = Rc::new(Cell::new(false));
+    let (c, closing_set) = (controller.clone(), closing.clone());
     ui.window().on_close_requested(move || {
         // Closing now would lose the edit being written: the controller closes the window once the save succeeded.
         if c.defer_close() {
             return slint::CloseRequestResponse::KeepWindowShown;
         }
+        closing_set.set(true);
         c.stop_animation();
         frame::flush_geometry();
         slint::CloseRequestResponse::HideWindow
     });
-    // Paths may be relative and non-ASCII: kept as OsString, made absolute by the document.
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let launch = launch::parse_launch(&args);
-    let start_update = matches!(launch, launch::Launch::Update);
-    let from_toast = matches!(launch, launch::Launch::Update | launch::Launch::About);
-    if let launch::Launch::File(path) = launch {
+    let start_update = matches!(launch, Launch::Update);
+    let from_toast = matches!(launch, Launch::Update | Launch::About);
+    if with_picture && let Launch::File(path) = launch {
         controller.open_startup(path);
     }
+    serve_requests(&ui, &controller, &strings, &updates, closing);
     // Once the window is up: the background check (toast when an update exists or waits), and the About download when launched from the toast.
     let (weak, s, u) = (ui.as_weak(), strings.clone(), updates.clone());
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
@@ -224,6 +277,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     // After the loop: the window is already hidden, so the WinRT call no longer delays the close.
     let result = ui.run();
+    instance::stop();
     // The wizard is modeless and runs in this process: closing the viewer must not close it.
     win::photo_print::wait_for_wizard();
     controller.finish_wallpaper();

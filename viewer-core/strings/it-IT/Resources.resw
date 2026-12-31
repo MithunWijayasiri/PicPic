@@ -294,4 +294,19 @@
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Spiacenti, impossibile impostare lo sfondo del desktop</value>
   </data>
+  <data name="SETTINGS_FIELD_OPEN_IN" xml:space="preserve">
+    <value>Apri le immagini</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_SAME_WINDOW" xml:space="preserve">
+    <value>Nella stessa finestra</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_NEW_WINDOW" xml:space="preserve">
+    <value>In una nuova finestra</value>
+  </data>
+  <data name="WELCOME_OPEN" xml:space="preserve">
+    <value>Apri un'immagine</value>
+  </data>
+  <data name="WELCOME_DROP" xml:space="preserve">
+    <value>o trascinane una qui</value>
+  </data>
 </root>

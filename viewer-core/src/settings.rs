@@ -6,6 +6,9 @@ pub const APP_KEY: &str = r"SOFTWARE\Mithun Wijayasiri\PicPic";
 pub const UPDATE_DATE_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 pub const JPEG_QUALITY_DEFAULT: u8 = 100;
 pub const WEBP_QUALITY_DEFAULT: u8 = 80;
+/// Client size of the window in DIPs before the user changes it, as `preferred-width` / `preferred-height` in `app/ui/main.slint`.
+pub const DEFAULT_WIDTH: u32 = 1000;
+pub const DEFAULT_HEIGHT: u32 = 680;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Theme {
@@ -28,6 +31,13 @@ pub enum WindowState {
     Normal = 0,
     Minimized = 1,
     Maximized = 2,
+}
+
+/// Where a picture opens while PicPic already runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenIn {
+    SameWindow = 0,
+    NewWindow = 1,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,7 +154,7 @@ impl Settings {
     }
 
     pub fn width(&self) -> u32 {
-        self.number("Width").unwrap_or(1280)
+        self.number("Width").unwrap_or(DEFAULT_WIDTH)
     }
 
     pub fn set_width(&self, v: u32) -> std::io::Result<()> {
@@ -152,7 +162,7 @@ impl Settings {
     }
 
     pub fn height(&self) -> u32 {
-        self.number("Height").unwrap_or(768)
+        self.number("Height").unwrap_or(DEFAULT_HEIGHT)
     }
 
     pub fn set_height(&self, v: u32) -> std::io::Result<()> {
@@ -169,6 +179,17 @@ impl Settings {
 
     pub fn set_window_state(&self, v: WindowState) -> std::io::Result<()> {
         self.write_dword("State", v as u32)
+    }
+
+    pub fn open_in(&self) -> OpenIn {
+        match self.dword("OpenIn") {
+            Some(1) => OpenIn::NewWindow,
+            _ => OpenIn::SameWindow,
+        }
+    }
+
+    pub fn set_open_in(&self, v: OpenIn) -> std::io::Result<()> {
+        self.write_dword("OpenIn", v as u32)
     }
 
     pub fn last_update_check(&self) -> String {

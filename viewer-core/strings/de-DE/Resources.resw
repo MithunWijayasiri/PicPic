@@ -294,4 +294,19 @@
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Der Desktophintergrund konnte leider nicht festgelegt werden</value>
   </data>
+  <data name="SETTINGS_FIELD_OPEN_IN" xml:space="preserve">
+    <value>Bilder öffnen</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_SAME_WINDOW" xml:space="preserve">
+    <value>Im selben Fenster</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_NEW_WINDOW" xml:space="preserve">
+    <value>In einem neuen Fenster</value>
+  </data>
+  <data name="WELCOME_OPEN" xml:space="preserve">
+    <value>Bild öffnen</value>
+  </data>
+  <data name="WELCOME_DROP" xml:space="preserve">
+    <value>oder hier ablegen</value>
+  </data>
 </root>

@@ -19,6 +19,7 @@ use viewer_core::settings::Settings;
 use crate::crop::{self, Handle, Sel};
 use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver, Source, Stamp, frame_delay, next_icon_index, quality_for, reveal_offset, save_route, stamp};
 use crate::file_info;
+use crate::handover::Busy;
 use crate::image_host::{ImageHost, buffer_of, srgb_buffer};
 use crate::jobs::Jobs;
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell, wallpaper};
@@ -87,6 +88,8 @@ pub struct Controller {
     close_pending: Cell<bool>,
     /// A Save As dialog or the shell's recycle UI is up (`SavingProcess` in 1.x): a second save or delete queued meanwhile is dropped.
     modal: Cell<bool>,
+    /// A copy of (`dialog-open`, `about-open`) for `busy`.
+    dialogs: Cell<(bool, bool)>,
     strings: Rc<RefCell<Strings>>,
     /// Frame timer of the playing animation. Held here so the controller dropping (or `stop_animation`) ends it.
     anim: slint::Timer,
@@ -111,6 +114,7 @@ impl Controller {
             wallpaper_jobs: Jobs::default(),
             close_pending: Cell::new(false),
             modal: Cell::new(false),
+            dialogs: Cell::default(),
             strings,
             anim: slint::Timer::default(),
             trace: std::env::var_os("PICPIC_TRACE").is_some(),
@@ -152,6 +156,7 @@ impl Controller {
         let c_wallpaper = controller.clone();
         commands.on_set_wallpaper(move |style| c_wallpaper.set_wallpaper(style));
         ui.on_dialog_closed(deferred(c, Self::dialog_closed));
+        ui.on_dialogs_changed(bind(c, Self::copy_dialogs));
         ui.on_window_activated(bind(c, Self::reload_if_changed));
         ui.on_crop_reset(bind(c, Self::crop_reset));
         ui.on_crop_apply(bind(c, Self::crop_apply));
@@ -200,10 +205,10 @@ impl Controller {
         self.refresh_ui();
         let c = self.clone();
         slint::Timer::single_shot(Duration::from_millis(50), move || {
-            if c.open_path(&path) {
+            // A load started meanwhile (a drop, a picture from another process) is the later choice and owns the loading state.
+            if c.doc.borrow().generation == generation && c.open_path(&path) {
                 return;
             }
-            // A load started meanwhile (a drop) owns the loading state: it clears it when it finishes.
             let idle = {
                 let mut doc = c.doc.borrow_mut();
                 let idle = doc.generation == generation;
@@ -230,6 +235,34 @@ impl Controller {
         }
         self.refresh_ui();
         true
+    }
+
+    /// Only from the event loop, unlike `busy`.
+    pub fn copy_dialogs(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            self.dialogs.set((ui.get_dialog_open(), ui.get_about_open()));
+        }
+    }
+
+    /// What another process has to know before it hands a request over. `closing` is the window's own state.
+    /// Asked from a window procedure, so it must not evaluate Slint properties.
+    pub fn busy(&self, closing: bool) -> Busy {
+        let (dialog, about) = self.dialogs.get();
+        // A borrowed document means that it is changing right now.
+        let (unsaved, cropping, saving) = self.doc.try_borrow().map_or((true, true, true), |doc| {
+            let i = doc.inputs();
+            (i.modified || doc.pasting(), i.cropping, i.saving)
+        });
+        Busy {
+            closing,
+            unsaved,
+            cropping,
+            saving,
+            dialog,
+            about,
+            native_dialog: self.modal.get(),
+            print_wizard: photo_print::is_open(),
+        }
     }
 
     /// `LoadImageFromPicker`: a file whose extension is not supported is ignored.
@@ -1123,6 +1156,7 @@ impl Controller {
         app.set_edit_external(flags.edit_external);
         app.set_navigate(flags.navigate);
         app.set_icon_strip(flags.icon_strip);
+        ui.set_welcome(ui_state::welcome(&inputs));
         let strings = self.strings.borrow();
         let prefix = ui_state::title_prefix(&inputs, &strings.get("SYSTEM_LOADING"), &strings.get("SYSTEM_PASTED_CONTENT"));
         ui.set_title_text(window_title(prefix.as_deref()).into());

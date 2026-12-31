@@ -294,4 +294,19 @@
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>抱歉，无法设置壁纸</value>
   </data>
+  <data name="SETTINGS_FIELD_OPEN_IN" xml:space="preserve">
+    <value>图片打开位置</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_SAME_WINDOW" xml:space="preserve">
+    <value>同一窗口</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_NEW_WINDOW" xml:space="preserve">
+    <value>新窗口</value>
+  </data>
+  <data name="WELCOME_OPEN" xml:space="preserve">
+    <value>打开图片</value>
+  </data>
+  <data name="WELCOME_DROP" xml:space="preserve">
+    <value>或将图片拖放到此处</value>
+  </data>
 </root>

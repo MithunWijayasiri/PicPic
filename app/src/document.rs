@@ -81,6 +81,11 @@ impl Document {
         generation
     }
 
+    /// A paste is parsing: neither the pasted picture nor the one it replaces is on disk for sure.
+    pub fn pasting(&self) -> bool {
+        self.paste_backup.is_some()
+    }
+
     /// The pasted DIB did not parse: the previous picture and error come back untouched. False when a newer load took over.
     pub fn cancel_paste(&mut self, generation: u64) -> bool {
         if generation != self.generation {

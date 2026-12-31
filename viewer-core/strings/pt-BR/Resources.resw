@@ -399,4 +399,19 @@
   <data name="SYSTEM_WALLPAPER_ERROR" xml:space="preserve">
     <value>Desculpe, não foi possível definir o papel de parede</value>
   </data>
+  <data name="SETTINGS_FIELD_OPEN_IN" xml:space="preserve">
+    <value>Abrir imagens</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_SAME_WINDOW" xml:space="preserve">
+    <value>Na mesma janela</value>
+  </data>
+  <data name="SETTINGS_FIELD_OPEN_IN_NEW_WINDOW" xml:space="preserve">
+    <value>Em uma nova janela</value>
+  </data>
+  <data name="WELCOME_OPEN" xml:space="preserve">
+    <value>Abrir uma imagem</value>
+  </data>
+  <data name="WELCOME_DROP" xml:space="preserve">
+    <value>ou solte uma aqui</value>
+  </data>
 </root>

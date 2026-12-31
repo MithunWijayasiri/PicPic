@@ -22,6 +22,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 - Copies and pastes through the clipboard, and opens a file you drop on the window.
 - Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
 - Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
+- Opens the next picture in the window you already have, or in a new one if you prefer.
 - Stays above other windows when you turn on **Always on top**.
 - Sets the picture as shown, edits included, as your desktop wallpaper: fit, centered or tiled.
 - Has light and dark themes and an optional checkerboard behind transparent images.
@@ -53,6 +54,8 @@ To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 ## Usage
 
 Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, the back and forward mouse buttons, or the arrows that appear at the sides of the picture move through the folder.
+
+While PicPic runs, the next picture you open from Explorer replaces the one in its window, and starting PicPic again brings that window to the front. A picture gets a new window instead when it could cost you something: the first window has unsaved edits, is cropping or saving, or has a dialog open. To always get a new window, set **Settings > Open pictures in** to **A new window**.
 
 | Action | Shortcut |
 | --- | --- |
