@@ -28,7 +28,9 @@ impl ToSrgb {
         let profile = ColorProfile::new_from_slice(icc).ok()?;
         let transform = profile.create_transform_8bit(Layout::Rgba, &ColorProfile::new_srgb(), Layout::Rgba, TransformOptions::default()).ok()?;
         let steps = || (0..=255u8).step_by(51);
-        let probe: Vec<u8> = steps().flat_map(|r| steps().flat_map(move |g| steps().flat_map(move |b| [r, g, b, 255]))).collect();
+        let grid = steps().flat_map(|r| steps().flat_map(move |g| steps().flat_map(move |b| [r, g, b, 255])));
+        // Every gray level too: a curve that differs from sRGB mostly in the shadows passes between the grid's steps.
+        let probe: Vec<u8> = grid.chain((0..=255u8).flat_map(|v| [v, v, v, 255])).collect();
         let mut out = vec![0; probe.len()];
         transform.transform(&probe, &mut out).ok()?;
         probe.iter().zip(&out).any(|(a, b)| a.abs_diff(*b) > SAME).then_some(ToSrgb(transform))
@@ -67,6 +69,12 @@ mod tests {
         assert!(ToSrgb::new(&ColorProfile::new_adobe_rgb().encode().unwrap()).is_some());
         assert!(ToSrgb::new(&ColorProfile::new_srgb().encode().unwrap()).is_none());
         assert!(ToSrgb::new(b"not a profile").is_none());
+
+        // sRGB primaries with a gamma that is off by at most 2 levels on the grid, and by 8 in the shadows.
+        let mut dark = ColorProfile::new_srgb();
+        let curve = Some(moxcms::curve_from_gamma(2.172));
+        (dark.cicp, dark.red_trc, dark.green_trc, dark.blue_trc) = (None, curve.clone(), curve.clone(), curve);
+        assert!(ToSrgb::new(&dark.encode().unwrap()).is_some());
     }
 
     #[test]

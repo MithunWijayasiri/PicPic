@@ -189,8 +189,12 @@ impl Picture {
             writer.reset_frame_position()?;
             writer.set_frame_dimension(fw, fh)?;
             writer.set_frame_position(x, y)?;
-            // Milliseconds, or whole seconds when they do not fit.
-            let (num, den) = u16::try_from(f.delay_ms).map_or_else(|_| (u16::try_from(f.delay_ms / 1000).unwrap_or(u16::MAX), 1), |ms| (ms, 1000));
+            // The delay is a 16-bit fraction of a second: milliseconds reduced to fit, or whole seconds when they still do not.
+            let (mut gcd, mut rest) = (f.delay_ms, 1000);
+            while rest != 0 {
+                (gcd, rest) = (rest, gcd % rest);
+            }
+            let (num, den) = u16::try_from(f.delay_ms / gcd).map_or_else(|_| (u16::try_from(f.delay_ms / 1000).unwrap_or(u16::MAX), 1), |n| (n, (1000 / gcd) as u16));
             writer.set_frame_delay(num, den)?;
             writer.write_image_data(imageops::crop_imm(&f.pixels, x, y, fw, fh).to_image().as_raw())?;
             previous = Some(&f.pixels);
@@ -287,9 +291,9 @@ mod tests {
             img.put_pixel(x, y, image::Rgba(p));
             img
         };
-        // A pixel that turns transparent, one in the far corner after it, a frame equal to the one before, a delay over 65 s.
+        // A pixel that turns transparent, one in the far corner after it, a frame equal to the one before, delays over 65 s.
         let images = [blank.clone(), with(5, 6, [0, 0, 0, 0]), with(63, 47, [1, 2, 3, 128]), with(63, 47, [1, 2, 3, 128]), blank.clone()];
-        let delays = [40, 70, 33, 1000, 70_000];
+        let delays = [40, 70, 33, 65_536, 70_000];
         let mut pic = Picture::from_rgba(blank.clone(), 32);
         pic.profile = Some(Profile::new([&[0; 16][..], b"RGB ", &[0; 20]].concat()));
         pic.frames = images.iter().zip(delays).map(|(i, delay_ms)| Frame { pixels: i.clone(), delay_ms }).collect();

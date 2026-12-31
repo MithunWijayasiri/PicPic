@@ -49,6 +49,18 @@ fn sixteen_bit_animated_png_is_shown_still_and_partial() {
 }
 
 #[test]
+fn cut_off_animated_png_is_partial() {
+    let dir = fixture_dir();
+    let mut bytes = std::fs::read(save_animated_png(&dir, "anim.png", 3, 70, false)).unwrap();
+    // Cut the last frame right after its chunk type and sequence number.
+    let last = bytes.windows(4).rposition(|w| w == b"fdAT").unwrap();
+    bytes.truncate(last + 8);
+    let pic = picture::load_path(&write_bytes(&dir, "cut.png", &bytes)).unwrap();
+    assert_eq!(pic.frames().len(), 2);
+    assert!(pic.partial());
+}
+
+#[test]
 fn animated_png_with_one_frame_is_still() {
     let dir = fixture_dir();
     let pic = picture::load_path(&save_animated_png(&dir, "one.png", 1, 70, false)).unwrap();

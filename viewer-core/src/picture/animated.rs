@@ -58,12 +58,16 @@ fn collect<'a, D: ImageDecoder>(mut decoder: D, into_frames: impl FnOnce(D) -> I
     let mut used = 0;
     super::reserve(&mut used, frame_bytes.saturating_mul(2))?;
     let mut frames = Vec::new();
+    let mut partial = false;
     for frame in into_frames(decoder)? {
         // A stream cut mid-frame still shows the frames decoded before the cut; only an empty result is an error.
         let frame = match frame {
             Ok(f) => f,
             Err(e) if frames.is_empty() => return Err(e.into()),
-            Err(_) => break,
+            Err(_) => {
+                partial = true;
+                break;
+            }
         };
         if !frames.is_empty() {
             super::reserve(&mut used, frame_bytes)?;
@@ -88,7 +92,7 @@ fn collect<'a, D: ImageDecoder>(mut decoder: D, into_frames: impl FnOnce(D) -> I
         modified: false,
         exif,
         profile: icc.map(super::color::Profile::new),
-        partial: false,
+        partial,
         vector: None,
         display: None,
     })
