@@ -69,11 +69,16 @@ pub fn show(file: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The wizard was opened and a dialog of this process is still up.
+pub fn is_open() -> bool {
+    OPENED.load(Ordering::SeqCst) && !visible_dialogs().is_empty()
+}
+
 /// After the event loop (main window hidden): keeps the process, and so an open wizard, alive until no dialog of this process is visible, then removes the temporary copies.
 pub fn wait_for_wizard() {
     // The window it had to stay above is gone.
     set_topmost(false);
-    while OPENED.load(Ordering::SeqCst) && !visible_dialogs().is_empty() {
+    while is_open() {
         // In case the wizard runs on this thread.
         super::print::pump_messages(200);
     }

@@ -11,6 +11,7 @@ import { NavButton } from "widgets/nav-button.slint";
 import { ImageView } from "image-view.slint";
 import { IconStrip, IconSizeItem } from "icon-strip.slint";
 import { InfoPane, InfoFields } from "info-pane.slint";
+import { Welcome } from "welcome.slint";
 import { ErrorDialog } from "dialogs/error.slint";
 import { Cropper } from "cropper.slint";
 import { PopupArea } from "widgets/combo-box.slint";
@@ -68,6 +69,7 @@ export component MainWindow inherits Window {
     callback view-resized();
     // Document state, driven by controller.rs.
     in property <bool> loading;
+    in property <bool> welcome;
     in property <bool> error-visible;
     in property <string> error-file;
     in property <[IconSizeItem]> icon-sizes;
@@ -108,12 +110,15 @@ export component MainWindow inherits Window {
     in-out property <bool> about-open;
     // A dialog is up: a new one is dropped (later dialogs join this expression).
     out property <bool> dialog-open: root.error-open || root.settings-open || root.about-open;
+    // `dialog-open` or `about-open` changed: the controller keeps a copy for the window procedure.
+    callback dialogs-changed();
 
     title: root.title-text;
     always-on-top: AppState.always-on-top;
     icon: @image-url("../assets/PicPic.ico");
-    preferred-width: 1280px;
-    preferred-height: 768px;
+    // As the default size in viewer-core/src/settings.rs.
+    preferred-width: 1000px;
+    preferred-height: 680px;
     background: Theme.material ? transparent : Theme.window-background;
     default-font-family: "Segoe UI Variable Text";
     default-font-size: 14px;
@@ -143,6 +148,12 @@ export component MainWindow inherits Window {
             root.restore-focus();
         }
     }
+    // So is the button of the welcome screen, which can have the focus when a picture replaces it.
+    changed welcome => {
+        if !root.welcome {
+            root.restore-focus();
+        }
+    }
     // Texts and inputs without an explicit color take the std palette: keep it on the app theme, not the system one.
     property <bool> dark: Theme.dark;
     changed dark => {
@@ -157,7 +168,11 @@ export component MainWindow inherits Window {
             root.window-activated();
         }
     }
+    changed about-open => {
+        root.dialogs-changed();
+    }
     changed dialog-open => {
+        root.dialogs-changed();
         if !root.dialog-open {
             root.dialog-closed();
         }
@@ -317,6 +332,13 @@ export component MainWindow inherits Window {
                 }
                 forward => {
                     if AppState.navigate { Commands.next(); }
+                }
+                // With a position of its own it stays out of the window's size limits.
+                if root.welcome: Welcome {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
                 }
                 if root.loading: ProgressRing {
                     x: (parent.width - self.width) / 2;

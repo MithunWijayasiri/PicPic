@@ -22,6 +22,8 @@ export global AboutState {
     in property <string> error;
     in property <bool> failed-download;
     in property <bool> installable;
+    // Shows the third-party licenses in place of the About content.
+    in-out property <bool> credits;
     callback check();
     callback download();
     callback install();
@@ -30,8 +32,6 @@ export global AboutState {
 }
 
 export component AboutDialog inherits ContentDialog {
-    // Shows the third-party licenses in place of the About content.
-    property <bool> credits;
     // Hand-kept: the Cargo crates the app ships and the libraries compiled into the DLLs of native\.
     property <[{name: string, description: string, license: string, url: string}]> libraries: [
         { name: "Slint", description: "User interface toolkit", license: "Slint Royalty-free 2.0", url: "https://slint.dev" },
@@ -49,11 +49,11 @@ export component AboutDialog inherits ContentDialog {
     ];
     changed open => {
         if !self.open {
-            root.credits = false;
+            AboutState.credits = false;
             AboutState.closed();
         }
     }
-    if !root.credits: VerticalLayout {
+    if !AboutState.credits: VerticalLayout {
         padding: 24px;
         // ContentDialogHeadingMargin 0,0,0,16
         HorizontalLayout {
@@ -107,7 +107,7 @@ export component AboutDialog inherits ContentDialog {
                         font-size: 13px;
                         text: Tr.t("ABOUT_LINK_THIRD_PARTY_LICENSES");
                         clicked => {
-                            root.credits = true;
+                            AboutState.credits = true;
                         }
                     }
                 }
@@ -183,7 +183,7 @@ export component AboutDialog inherits ContentDialog {
             }
         }
     }
-    if root.credits: VerticalLayout {
+    if AboutState.credits: VerticalLayout {
         // ContentDialogHeadingMargin 0,0,0,16
         HorizontalLayout {
             padding: 24px;
@@ -192,7 +192,7 @@ export component AboutDialog inherits ContentDialog {
             IconButton {
                 glyph: "\u{F15B}";
                 clicked => {
-                    root.credits = false;
+                    AboutState.credits = false;
                 }
             }
             DialogTitle {

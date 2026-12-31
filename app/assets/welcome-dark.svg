@@ -1,0 +1,28 @@
+<svg width="480" height="300" viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<clipPath id="wp">
+<rect x="112" y="26" width="140" height="140" rx="36" transform="rotate(-7 182 96)"/>
+</clipPath>
+</defs>
+<rect x="112" y="26" width="140" height="140" rx="36" fill="#FF3D6E" transform="rotate(-7 182 96)"/>
+<rect x="226" y="46" width="140" height="140" rx="36" fill="#22D3FF" transform="rotate(6 296 116)"/>
+<g clip-path="url(#wp)">
+<rect x="226" y="46" width="140" height="140" rx="36" fill="#FFE14D" transform="rotate(6 296 116)"/>
+</g>
+<circle cx="147" cy="84" r="17" fill="#fff"/>
+<circle cx="152" cy="91" r="8.5" fill="#12122A"/>
+<circle cx="193" cy="84" r="17" fill="#fff"/>
+<circle cx="198" cy="91" r="8.5" fill="#12122A"/>
+<circle cx="283" cy="104" r="17" fill="#fff"/>
+<circle cx="277" cy="111" r="8.5" fill="#12122A"/>
+<circle cx="329" cy="104" r="17" fill="#fff"/>
+<circle cx="323" cy="111" r="8.5" fill="#12122A"/>
+<rect x="92" y="142" width="296" height="146" rx="22" fill="#F3F3F3"/>
+<rect x="106" y="156" width="268" height="118" rx="12" fill="#262626"/>
+<rect x="120" y="170" width="240" height="90" rx="8" fill="none" stroke="#8A8A8A" stroke-width="3" stroke-dasharray="9 9" stroke-linecap="round"/>
+<path d="M240 200 V230 M225 215 H255" stroke="#8A8A8A" stroke-width="5" stroke-linecap="round"/>
+<rect x="132" y="132" width="17" height="25" rx="8.5" fill="#D9265A"/>
+<rect x="153" y="132" width="17" height="25" rx="8.5" fill="#D9265A"/>
+<rect x="312" y="132" width="17" height="25" rx="8.5" fill="#12A9D6"/>
+<rect x="333" y="132" width="17" height="25" rx="8.5" fill="#12A9D6"/>
+</svg>
