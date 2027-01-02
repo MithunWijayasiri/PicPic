@@ -12,7 +12,7 @@ paths:
 - That font holds only the icons used in `app/ui/`, any other code point is missing. New icon → rebuild it from the full font of that commit (needs `pip install fonttools`):
 
   ```bash
-  git grep -hoP '\\u\{\K(E|F|10)[0-9A-F]{3,4}(?=\})' -- app/ui | sort -u > icons.txt
+  git grep --untracked -hoiP '\\u\{\K(E|F|10)[0-9A-F]{3,4}(?=\})' -- app/ui | sort -u > icons.txt
   pyftsubset <full font> --unicodes-file=icons.txt --output-file=app/assets/FluentSystemIcons-Regular.ttf
   rm icons.txt
   ```
