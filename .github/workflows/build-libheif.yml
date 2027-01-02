@@ -1,0 +1,333 @@
+name: Build libheif.dll
+
+# Builds a monolithic decode-only libheif.dll (libde265 + dav1d, no libaom) from pinned source tarballs.
+# Manual trigger only so normal PRs and Build runs stay fast; commit the artifact to native/libheif.dll.
+on:
+  workflow_dispatch:
+  push:
+    branches: [chore/investigate-libheif-decode-only]
+    paths: [.github/workflows/build-libheif.yml]
+
+permissions:
+  contents: read
+
+env:
+  LIBDE265_VERSION: "1.1.3"
+  LIBDE265_URL: "https://github.com/strukturag/libde265/releases/download/v1.1.3/libde265-1.1.3.tar.gz"
+  LIBDE265_SHA256: "554228bd17788c99a7e63b37ab5634722190e6e2bf60c1dcb01cef328e133905"
+  DAV1D_VERSION: "1.6.0"
+  DAV1D_URL: "https://code.videolan.org/videolan/dav1d/-/archive/1.6.0/dav1d-1.6.0.tar.bz2"
+  DAV1D_SHA256: "5df52713ac44bb3465aa423ff6000974a783ff09d6b0bff4099488ea30bdc061"
+  LIBHEIF_VERSION: "1.23.7"
+  LIBHEIF_URL: "https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz"
+  LIBHEIF_SHA256: "f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475"
+
+jobs:
+  build:
+    name: Build decode-only libheif.dll
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install meson, ninja, nasm
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade meson ninja
+          if (-not (Get-Command nasm -ErrorAction SilentlyContinue)) {
+            choco install nasm -y --no-progress
+            "C:\Program Files\NASM" >> $env:GITHUB_PATH
+          }
+          meson --version
+          ninja --version
+          cmake --version
+
+      - name: Download and verify source tarballs
+        shell: pwsh
+        run: |
+          $src = "$env:RUNNER_TEMP\src"
+          New-Item -ItemType Directory -Force $src | Out-Null
+          function Get-Verified($name, $url, $expected) {
+            $out = "$src\$name"
+            curl.exe -fsSL --retry 5 --retry-all-errors -o $out $url
+            if ($LASTEXITCODE) { throw "download failed: $url" }
+            $actual = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $expected.ToLower()) { throw "SHA-256 mismatch for $name`: got $actual, expected $expected" }
+            "ok: $name ($actual)"
+          }
+          Get-Verified "libde265-$env:LIBDE265_VERSION.tar.gz" $env:LIBDE265_URL $env:LIBDE265_SHA256
+          Get-Verified "dav1d-$env:DAV1D_VERSION.tar.bz2" $env:DAV1D_URL $env:DAV1D_SHA256
+          Get-Verified "libheif-$env:LIBHEIF_VERSION.tar.gz" $env:LIBHEIF_URL $env:LIBHEIF_SHA256
+          tar -xzf "$src\libde265-$env:LIBDE265_VERSION.tar.gz" -C $src
+          tar -xjf "$src\dav1d-$env:DAV1D_VERSION.tar.bz2" -C $src
+          tar -xzf "$src\libheif-$env:LIBHEIF_VERSION.tar.gz" -C $src
+
+      - name: Build libde265, dav1d, and decode-only libheif.dll
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "SRC=%RUNNER_TEMP%\src"
+          set "PFX=%RUNNER_TEMP%\prefix"
+          set "PKG_CONFIG_PATH=%PFX%\lib\pkgconfig"
+          mkdir "%PFX%" 2>nul
+
+          echo === Building libde265 (static, /MD) ===
+          cmake -S "%SRC%\libde265-%LIBDE265_VERSION%" -B "%RUNNER_TEMP%\build-de265" -G Ninja ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_INSTALL_PREFIX="%PFX%" ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL ^
+            -DBUILD_SHARED_LIBS=OFF ^
+            -DENABLE_SDL=OFF ^
+            -DENABLE_ENCODER=OFF ^
+            -DENABLE_DECODER=OFF || exit /b 1
+          cmake --build "%RUNNER_TEMP%\build-de265" --parallel || exit /b 1
+          cmake --install "%RUNNER_TEMP%\build-de265" || exit /b 1
+
+          echo === Building dav1d (static, /MD, NASM) ===
+          nasm --version || exit /b 1
+          meson setup "%RUNNER_TEMP%\build-dav1d" "%SRC%\dav1d-%DAV1D_VERSION%" ^
+            --prefix="%PFX%" ^
+            --libdir=lib ^
+            --default-library=static ^
+            --buildtype=release ^
+            -Db_vscrt=md ^
+            -Denable_tools=false ^
+            -Denable_tests=false ^
+            -Denable_examples=false || exit /b 1
+          ninja -C "%RUNNER_TEMP%\build-dav1d" || exit /b 1
+          meson install -C "%RUNNER_TEMP%\build-dav1d" || exit /b 1
+          if exist "%PFX%\lib\libdav1d.a" copy /y "%PFX%\lib\libdav1d.a" "%PFX%\lib\dav1d.lib"
+
+          echo === Building libheif.dll (monolithic, decode-only) ===
+          cmake -S "%SRC%\libheif-%LIBHEIF_VERSION%" -B "%RUNNER_TEMP%\build-heif" -G Ninja ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_INSTALL_PREFIX="%PFX%\heif" ^
+            -DCMAKE_PREFIX_PATH="%PFX%" ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL ^
+            -DCMAKE_C_FLAGS="/DLIBDE265_STATIC_BUILD" ^
+            -DCMAKE_CXX_FLAGS="/DLIBDE265_STATIC_BUILD" ^
+            -DBUILD_SHARED_LIBS=ON ^
+            -DENABLE_PLUGIN_LOADING=OFF ^
+            -DWITH_LIBDE265=ON ^
+            -DWITH_DAV1D=ON ^
+            -DWITH_AOM_DECODER=OFF ^
+            -DWITH_AOM_ENCODER=OFF ^
+            -DWITH_X265=OFF ^
+            -DWITH_X264=OFF ^
+            -DWITH_RAV1E=OFF ^
+            -DWITH_SvtEnc=OFF ^
+            -DWITH_LIBSHARPYUV=OFF ^
+            -DWITH_JPEG_DECODER=OFF ^
+            -DWITH_JPEG_ENCODER=OFF ^
+            -DWITH_OpenJPEG_DECODER=OFF ^
+            -DWITH_OpenJPEG_ENCODER=OFF ^
+            -DWITH_OPENJPH_ENCODER=OFF ^
+            -DWITH_OpenH264_DECODER=OFF ^
+            -DWITH_KVAZAAR=OFF ^
+            -DWITH_UVG266=OFF ^
+            -DWITH_VVDEC=OFF ^
+            -DWITH_VVENC=OFF ^
+            -DWITH_EXAMPLES=OFF ^
+            -DBUILD_TESTING=OFF ^
+            -DWITH_GDK_PIXBUF=OFF ^
+            -DWITH_UNCOMPRESSED_CODEC=OFF ^
+            -DCMAKE_DISABLE_FIND_PACKAGE_Doxygen=TRUE || exit /b 1
+          cmake --build "%RUNNER_TEMP%\build-heif" --parallel || exit /b 1
+          cmake --install "%RUNNER_TEMP%\build-heif" || exit /b 1
+
+          copy /y "%PFX%\heif\bin\heif.dll" "%RUNNER_TEMP%\libheif.dll" || exit /b 1
+          echo === dumpbin /dependents ===
+          dumpbin /dependents "%RUNNER_TEMP%\libheif.dll"
+          dumpbin /imports "%RUNNER_TEMP%\libheif.dll" > "%RUNNER_TEMP%\imports.txt"
+          dumpbin /exports "%RUNNER_TEMP%\libheif.dll" > "%RUNNER_TEMP%\exports.txt"
+          dumpbin /exports "native\msvcp140.dll" > "%RUNNER_TEMP%\exp_msvcp140.txt"
+          dumpbin /exports "native\vcruntime140.dll" > "%RUNNER_TEMP%\exp_vcruntime140.txt"
+          dumpbin /exports "native\vcruntime140_1.dll" > "%RUNNER_TEMP%\exp_vcruntime140_1.txt"
+
+          echo === Installed MSVC toolsets and redistributables ===
+          dir "%VSDIR%\VC\Redist\MSVC" /b
+          dir "%VSDIR%\VC\Tools\MSVC" /b
+
+      - name: Verify exports, VC++ runtime compatibility, and generate fixtures
+        shell: pwsh
+        run: |
+          $script = @'
+          import ctypes, hashlib, os, re, struct
+
+          rt = os.environ['RUNNER_TEMP']
+          dll_path = os.path.join(rt, 'libheif.dll')
+          data = open(dll_path, 'rb').read()
+          print(f'libheif.dll: {len(data)} B ({len(data)/1048576:.2f} MiB)  SHA-256={hashlib.sha256(data).hexdigest().upper()}')
+
+          # Parse dumpbin /imports per DLL name.
+          imports = {}
+          cur = None
+          for line in open(os.path.join(rt, 'imports.txt')):
+              s = line.strip()
+              if s.lower().endswith('.dll') and ' ' not in s:
+                  cur = s.lower()
+                  imports.setdefault(cur, [])
+              elif s == 'Summary':
+                  cur = None
+              elif cur:
+                  m = re.match(r'^[0-9A-Fa-f]+\s+(\S+)$', s)
+                  if m:
+                      imports[cur].append(m.group(1))
+
+          for name in ('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):
+              exp_txt = open(os.path.join(rt, f'exp_{name[:-4]}.txt')).read()
+              exp = set(re.findall(r'^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)', exp_txt, re.M))
+              # Also handle forwarded exports (no RVA column).
+              exp.update(re.findall(r'^\s+\d+\s+[0-9A-Fa-f]+\s+(\S+)\s+\(forwarded to', exp_txt, re.M))
+              needed = imports.get(name, [])
+              missing = [s for s in needed if s not in exp]
+              print(f'ABI check {name}: {len(needed)} imports checked, {len(exp)} exports, missing={missing}')
+
+          # Check every symbol loaded by viewer-core/src/picture/heif.rs.
+          heif_exp = open(os.path.join(rt, 'exports.txt')).read()
+          decode_syms = [
+              'heif_init','heif_context_alloc','heif_context_free','heif_context_read_from_memory_without_copy',
+              'heif_context_get_primary_image_handle','heif_image_handle_has_alpha_channel','heif_image_handle_release',
+              'heif_decode_image','heif_image_get_width','heif_image_get_height','heif_image_get_plane_readonly2',
+              'heif_image_release','heif_image_handle_get_list_of_metadata_block_IDs','heif_image_handle_get_metadata_size',
+              'heif_image_handle_get_metadata','heif_image_handle_get_color_profile_type',
+              'heif_image_handle_get_raw_color_profile_size','heif_image_handle_get_raw_color_profile',
+          ]
+          missing_syms = [s for s in decode_syms if not re.search(rf'\b{s}\b', heif_exp)]
+          print(f'Decode symbols: {len(decode_syms)} checked, missing={missing_syms}')
+          if missing_syms:
+              raise SystemExit(1)
+
+          class HeifError(ctypes.Structure):
+              _fields_ = [('code', ctypes.c_int), ('subcode', ctypes.c_int), ('message', ctypes.c_char_p)]
+
+          def bind(path):
+              lib = ctypes.CDLL(path)
+              lib.heif_init.argtypes = [ctypes.c_void_p]
+              lib.heif_init.restype = HeifError
+              lib.heif_deinit.argtypes = []
+              lib.heif_get_version.restype = ctypes.c_char_p
+              lib.heif_decoder_descriptor_get_id_name.restype = ctypes.c_char_p
+              lib.heif_decoder_descriptor_get_id_name.argtypes = [ctypes.c_void_p]
+              lib.heif_decoder_descriptor_get_name.restype = ctypes.c_char_p
+              lib.heif_decoder_descriptor_get_name.argtypes = [ctypes.c_void_p]
+              lib.heif_context_alloc.restype = ctypes.c_void_p
+              lib.heif_context_free.argtypes = [ctypes.c_void_p]
+              lib.heif_image_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_image_create.restype = HeifError
+              lib.heif_image_add_plane.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+              lib.heif_image_add_plane.restype = HeifError
+              lib.heif_image_get_plane2.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t)]
+              lib.heif_image_get_plane2.restype = ctypes.c_void_p
+              lib.heif_image_release.argtypes = [ctypes.c_void_p]
+              lib.heif_image_handle_release.argtypes = [ctypes.c_void_p]
+              lib.heif_context_get_encoder_for_format.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_context_get_encoder_for_format.restype = HeifError
+              lib.heif_encoder_set_lossy_quality.argtypes = [ctypes.c_void_p, ctypes.c_int]
+              lib.heif_encoder_set_lossy_quality.restype = HeifError
+              lib.heif_encoder_release.argtypes = [ctypes.c_void_p]
+              lib.heif_context_encode_image.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_context_encode_image.restype = HeifError
+              lib.heif_context_add_exif_metadata.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+              lib.heif_context_add_exif_metadata.restype = HeifError
+              lib.heif_image_set_raw_color_profile.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t]
+              lib.heif_image_set_raw_color_profile.restype = HeifError
+              lib.heif_context_write_to_file.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+              lib.heif_context_write_to_file.restype = HeifError
+              assert lib.heif_init(None).code == 0
+              return lib
+
+          def check(err):
+              if err.code != 0:
+                  raise RuntimeError(f'heif error {err.code}.{err.subcode}: {err.message}')
+
+          new = bind(dll_path)
+          print(f'Loaded libheif {new.heif_get_version().decode()}')
+          buf = (ctypes.c_void_p * 32)()
+          for name, fmt in [('HEVC', 1), ('AV1', 4)]:
+              cnt = new.heif_get_decoder_descriptors(fmt, buf, 32)
+              print(f'  decoders[{name}]:', [(new.heif_decoder_descriptor_get_id_name(buf[i]).decode(), new.heif_decoder_descriptor_get_name(buf[i]).decode()) for i in range(cnt)])
+              if cnt == 0:
+                  raise SystemExit(f'no decoder for {name}')
+          ebuf = (ctypes.c_void_p * 32)()
+          for name, fmt in [('HEVC', 1), ('AV1', 4)]:
+              cnt = new.heif_get_encoder_descriptors(fmt, None, ebuf, 32)
+              print(f'  encoders[{name}]:', cnt)
+              if cnt != 0:
+                  raise SystemExit(f'unexpected encoder for {name}')
+          new.heif_deinit()
+
+          # Generate the three tiny fixtures for viewer-core/tests/picture_heif.rs while native/libheif.dll still has libaom.
+          old = bind(os.path.abspath(r'native\libheif.dll'))
+          ebuf = (ctypes.c_void_p * 32)()
+          if old.heif_get_encoder_descriptors(4, None, ebuf, 32) > 0:
+              fx = os.path.join(rt, 'fixtures')
+              os.makedirs(fx, exist_ok=True)
+              def write_avif(name, pixels, w, h, alpha, exif=None, icc=None):
+                  ctx = old.heif_context_alloc()
+                  img = ctypes.c_void_p()
+                  chroma = 11 if alpha else 10
+                  bpp = 4 if alpha else 3
+                  check(old.heif_image_create(w, h, 1, chroma, ctypes.byref(img)))
+                  check(old.heif_image_add_plane(img, 10, w, h, 8))
+                  if icc:
+                      check(old.heif_image_set_raw_color_profile(img, b'prof', icc, len(icc)))
+                  stride = ctypes.c_size_t()
+                  ptr = old.heif_image_get_plane2(img, 10, ctypes.byref(stride))
+                  for y in range(h):
+                      row = bytearray()
+                      for x in range(w):
+                          row.extend(pixels(x, y)[:bpp])
+                      ctypes.memmove(ptr + y * stride.value, bytes(row), len(row))
+                  enc = ctypes.c_void_p()
+                  check(old.heif_context_get_encoder_for_format(ctx, 4, ctypes.byref(enc)))
+                  check(old.heif_encoder_set_lossy_quality(enc, 90))
+                  handle = ctypes.c_void_p()
+                  check(old.heif_context_encode_image(ctx, img, enc, None, ctypes.byref(handle)))
+                  if exif:
+                      check(old.heif_context_add_exif_metadata(ctx, handle, exif, len(exif)))
+                  out = os.path.join(fx, name)
+                  check(old.heif_context_write_to_file(ctx, out.encode('ascii')))
+                  old.heif_image_handle_release(handle)
+                  old.heif_encoder_release(enc)
+                  old.heif_image_release(img)
+                  old.heif_context_free(ctx)
+                  print(f'fixture {name}: {os.path.getsize(out)} B')
+
+              # Matches sample_image(32, 16) in viewer-core/tests/support/mod.rs.
+              sample_px = lambda x, y: bytes([(x * 10 + 1) & 255, (y * 10 + 2) & 255, 30, 255])
+              alpha_px = lambda x, y: bytes([0, 0, 0, 0]) if x < 16 else bytes([200, 40, 40, 255])
+              # Matches exif_block("TestCam", 6) and fake_icc() in viewer-core/tests/support/mod.rs.
+              make = b'TestCam\0'
+              exif = b'II*\0\x08\0\0\0' + struct.pack('<H', 2)
+              exif += struct.pack('<HHII', 0x010F, 2, len(make), 38)
+              exif += struct.pack('<HHIHH', 0x0112, 3, 1, 6, 0)
+              exif += struct.pack('<I', 0) + make
+              icc = bytearray(160)
+              icc[0:4] = struct.pack('>I', 160)
+              icc[16:20] = b'RGB '
+              icc[36:40] = b'acsp'
+              for i in range(32):
+                  icc[128 + i] = i + 7
+
+              write_avif('sample.avif', sample_px, 32, 16, False)
+              write_avif('alpha.avif', alpha_px, 32, 16, True)
+              write_avif('metadata.heic', sample_px, 32, 16, False, exif=exif, icc=bytes(icc))
+          old.heif_deinit()
+          '@
+          python -c $script
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: libheif-dll
+          path: ${{ runner.temp }}\libheif.dll
+          archive: false
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heif-fixtures
+          path: ${{ runner.temp }}\fixtures\*
+          if-no-files-found: ignore
+          retention-days: 14
