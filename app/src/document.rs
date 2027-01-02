@@ -81,6 +81,11 @@ impl Document {
         generation
     }
 
+    /// A paste is parsing: neither the pasted picture nor the one it replaces is on disk for sure.
+    pub fn pasting(&self) -> bool {
+        self.paste_backup.is_some()
+    }
+
     /// The pasted DIB did not parse: the previous picture and error come back untouched. False when a newer load took over.
     pub fn cancel_paste(&mut self, generation: u64) -> bool {
         if generation != self.generation {
@@ -264,14 +269,15 @@ pub enum Route {
     SaveAs,
 }
 
-/// `Context.Save`: unmodified does nothing; pasted content and formats that cannot be written back (svg, ico) go through Save As.
-pub fn save_route(modified: bool, path: Option<&Path>) -> Route {
+/// `Context.Save`: unmodified does nothing; pasted content, formats that cannot be written back (svg, ico) and files whose other pages
+/// or frames would be lost (`partial`) go through Save As.
+pub fn save_route(modified: bool, partial: bool, path: Option<&Path>) -> Route {
     if !modified {
         return Route::Nothing;
     }
     let Some(path) = path else { return Route::SaveAs };
     let ext = normalize_extension(&extension_of(path).unwrap_or_default());
-    if SAVE_FILE_TYPES.contains(&ext.as_str()) { Route::Direct(ext) } else { Route::SaveAs }
+    if !partial && SAVE_FILE_TYPES.contains(&ext.as_str()) { Route::Direct(ext) } else { Route::SaveAs }
 }
 
 /// `SaveService.QualityForType`: JPEG and WebP use their configured quality, other formats ignore it.
@@ -604,7 +610,7 @@ mod tests {
         let settings = Settings::at(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests\app-quality-missing");
         assert_eq!(quality_for(".jpg", &settings), Some(settings.jpeg_quality()));
         assert_eq!(quality_for(".webp", &settings), Some(settings.webp_quality()));
-        for ext in [".png", ".bmp", ".gif", ".tiff", ".tga", ".jxl"] {
+        for ext in [".png", ".bmp", ".gif", ".tiff", ".tga"] {
             assert_eq!(quality_for(ext, &settings), None, "{ext}");
         }
     }
@@ -612,16 +618,19 @@ mod tests {
     #[test]
     fn save_routing_follows_context_save() {
         let dir = Path::new(r"C:\Pictures");
-        assert_eq!(save_route(false, Some(&dir.join("a.png"))), Route::Nothing);
-        assert_eq!(save_route(false, None), Route::Nothing);
-        assert_eq!(save_route(true, None), Route::SaveAs);
-        assert_eq!(save_route(true, Some(&dir.join("a.svg"))), Route::SaveAs);
-        assert_eq!(save_route(true, Some(&dir.join("a.ico"))), Route::SaveAs);
-        assert_eq!(save_route(true, Some(&dir.join("noext"))), Route::SaveAs);
-        assert_eq!(save_route(true, Some(&dir.join("photo.JPEG"))), Route::Direct(".jpg".into()));
-        assert_eq!(save_route(true, Some(&dir.join("photo.JFIF"))), Route::Direct(".jpg".into()));
-        assert_eq!(save_route(true, Some(&dir.join("scan.TIF"))), Route::Direct(".tiff".into()));
-        assert_eq!(save_route(true, Some(&dir.join("Été \u{5199}.webp"))), Route::Direct(".webp".into()));
+        assert_eq!(save_route(false, false, Some(&dir.join("a.png"))), Route::Nothing);
+        assert_eq!(save_route(false, false, None), Route::Nothing);
+        assert_eq!(save_route(true, false, None), Route::SaveAs);
+        assert_eq!(save_route(true, true, Some(&dir.join("pages.tiff"))), Route::SaveAs);
+        assert_eq!(save_route(false, true, Some(&dir.join("pages.tiff"))), Route::Nothing);
+        assert_eq!(save_route(true, false, Some(&dir.join("a.svg"))), Route::SaveAs);
+        assert_eq!(save_route(true, false, Some(&dir.join("a.ico"))), Route::SaveAs);
+        assert_eq!(save_route(true, false, Some(&dir.join("a.jxl"))), Route::SaveAs);
+        assert_eq!(save_route(true, false, Some(&dir.join("noext"))), Route::SaveAs);
+        assert_eq!(save_route(true, false, Some(&dir.join("photo.JPEG"))), Route::Direct(".jpg".into()));
+        assert_eq!(save_route(true, false, Some(&dir.join("photo.JFIF"))), Route::Direct(".jpg".into()));
+        assert_eq!(save_route(true, false, Some(&dir.join("scan.TIF"))), Route::Direct(".tiff".into()));
+        assert_eq!(save_route(true, false, Some(&dir.join("Été \u{5199}.webp"))), Route::Direct(".webp".into()));
     }
 
     type Saved = (Picture, Result<(), SaveError>);

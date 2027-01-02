@@ -9,9 +9,9 @@ Set-StrictMode -Version Latest
 
 $aboutVersion = '0.9.3' # Also in .github/workflows/ci.yml.
 $marker = '----- generated -----'
-# The crates that carry C code or libraries. Skia's licenses are in the hand-written part, AWS-LC's and libwebp's are
-# added below, windows_x86_64_msvc holds only import libraries.
-$nativeCrates = 'aws-lc-sys', 'libwebp-sys', 'skia-bindings', 'windows_x86_64_msvc'
+# The crates that carry C code or libraries. Skia's licenses are in the hand-written part, libwebp's is added below,
+# windows_x86_64_msvc holds only import libraries.
+$nativeCrates = 'libwebp-sys', 'skia-bindings', 'windows_x86_64_msvc'
 
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $notices = Join-Path $PWD 'THIRD-PARTY-NOTICES.txt'
@@ -68,18 +68,18 @@ foreach ($package in $crates.Values) {
     if ($code) { throw "$($package.name) carries C code ($($code.Name)): add its licenses, then list it in `$nativeCrates" }
 }
 
-# Updating Skia can change the libraries inside it and their versions: section 6 is by hand.
+# Updating Skia can change the libraries inside it and their versions: section 4 is by hand.
 $hand = (Get-Content $notices -Raw) -replace "`r", ''
 $end = $hand.IndexOf("`n$marker`n")
 if ($end -lt 0) { throw "no '$marker' line in $notices" }
 $hand = $hand.Substring(0, $end + $marker.Length + 2)
 $skia = @($crates.Values | Where-Object name -EQ 'skia-bindings').version
 if (-not $hand.Contains("skia-bindings $skia")) {
-    throw "Skia is now skia-bindings $skia`: check section 6 of $notices against its libraries"
+    throw "Skia is now skia-bindings $skia`: check section 4 of $notices against its libraries"
 }
 
 # Where cargo-about only has a license's standard text, the crate's own license files take its place, if it has any:
-# they name the copyright holders. AWS-LC's file is added whole below.
+# they name the copyright holders.
 $texts = New-Map
 $files = New-Map
 $covered = @{}
@@ -90,7 +90,6 @@ foreach ($license in $about.licenses) {
         $covered[$key] = $true
         $own = @()
         if (-not $license.source_path) {
-            if ($use.crate.name -eq 'aws-lc-sys') { continue }
             $own = @(Get-ChildItem (Split-Path $use.crate.manifest_path) -File |
                     Where-Object Name -Match '^(licen[cs]e|copying|notice|copyright|unlicense)')
         }
@@ -135,8 +134,6 @@ foreach ($text in $files.Keys) { Add-Section 'License file of the crate' $files[
 $slint = Join-Path (Get-CrateDir 'i-slint-common') 'LICENSES/LicenseRef-Slint-Royalty-free-2.0.md'
 Add-Section 'Slint Royalty-free Desktop, Mobile, and Web Applications License' $null (Format-Text (Get-Content $slint -Raw))
 
-$awsLc = Get-CrateDir 'aws-lc-sys'
-Add-Section 'AWS-LC, compiled by aws-lc-sys' $null (Format-Text (Get-Content (Join-Path $awsLc 'LICENSE') -Raw))
 $webp = Join-Path (Get-CrateDir 'libwebp-sys') 'vendor'
 foreach ($file in 'COPYING', 'PATENTS') {
     Add-Section "libwebp, compiled by libwebp-sys: $file" $null (Format-Text (Get-Content (Join-Path $webp $file) -Raw))

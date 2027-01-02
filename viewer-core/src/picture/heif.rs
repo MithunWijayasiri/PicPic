@@ -1,9 +1,8 @@
-//! HEIC / HEIF / AVIF through the bundled libheif.dll (1.20.2), bound at runtime.
-//! Signatures and enum values come from the libheif 1.20.2 headers (heif_error.h, heif_image.h,
-//! heif_context.h, heif_decoding.h, heif_encoding.h, heif_image_handle.h, heif_metadata.h, heif_color.h).
+//! HEIC / HEIF / AVIF through the bundled libheif.dll (1.23.7), bound at runtime.
+//! Signatures and enum values come from the libheif 1.23.7 headers (heif_error.h, heif_image.h,
+//! heif_context.h, heif_decoding.h, heif_image_handle.h, heif_metadata.h, heif_color.h).
 
-use std::ffi::{CStr, CString, c_char, c_int, c_void};
-use std::path::Path;
+use std::ffi::{CStr, c_char, c_int, c_void};
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 
@@ -16,7 +15,6 @@ const COLORSPACE_RGB: c_int = 1;
 const CHROMA_INTERLEAVED_RGB: c_int = 10;
 const CHROMA_INTERLEAVED_RGBA: c_int = 11;
 const CHANNEL_INTERLEAVED: c_int = 10;
-const COMPRESSION_AV1: c_int = 4;
 /// `enum heif_color_profile_type` values are big-endian fourccs (`heif_fourcc`).
 const PROFILE_PROF: u32 = u32::from_be_bytes(*b"prof");
 const PROFILE_RICC: u32 = u32::from_be_bytes(*b"rICC");
@@ -45,22 +43,12 @@ struct Api {
     image_get_height: unsafe extern "C" fn(Ptr, c_int) -> c_int,
     image_get_plane_readonly2: unsafe extern "C" fn(Ptr, c_int, *mut usize) -> *const u8,
     image_release: unsafe extern "C" fn(Ptr),
-    image_create: unsafe extern "C" fn(c_int, c_int, c_int, c_int, *mut Ptr) -> HeifError,
-    image_add_plane: unsafe extern "C" fn(Ptr, c_int, c_int, c_int, c_int) -> HeifError,
-    image_get_plane2: unsafe extern "C" fn(Ptr, c_int, *mut usize) -> *mut u8,
-    context_get_encoder_for_format: unsafe extern "C" fn(Ptr, c_int, *mut Ptr) -> HeifError,
-    encoder_set_lossy_quality: unsafe extern "C" fn(Ptr, c_int) -> HeifError,
-    encoder_release: unsafe extern "C" fn(Ptr),
-    context_encode_image: unsafe extern "C" fn(Ptr, Ptr, Ptr, *const c_void, *mut Ptr) -> HeifError,
-    context_write_to_file: unsafe extern "C" fn(Ptr, *const c_char) -> HeifError,
     image_handle_get_list_of_metadata_block_ids: unsafe extern "C" fn(Ptr, *const c_char, *mut u32, c_int) -> c_int,
     image_handle_get_metadata_size: unsafe extern "C" fn(Ptr, u32) -> usize,
     image_handle_get_metadata: unsafe extern "C" fn(Ptr, u32, *mut c_void) -> HeifError,
     image_handle_get_color_profile_type: unsafe extern "C" fn(Ptr) -> u32,
     image_handle_get_raw_color_profile_size: unsafe extern "C" fn(Ptr) -> usize,
     image_handle_get_raw_color_profile: unsafe extern "C" fn(Ptr, *mut c_void) -> HeifError,
-    context_add_exif_metadata: unsafe extern "C" fn(Ptr, Ptr, *const c_void, c_int) -> HeifError,
-    image_set_raw_color_profile: unsafe extern "C" fn(Ptr, *const c_char, *const c_void, usize) -> HeifError,
     // Keeps the function pointers above valid; never unloaded since Api lives in a static.
     _lib: Library,
 }
@@ -79,7 +67,7 @@ fn load_api() -> Result<Api, String> {
     let lib = unsafe { Library::new(&path) }.map_err(|e| format!("libheif.dll: {e}"))?;
     macro_rules! sym {
         ($name:literal) => {
-            // SAFETY: the field type this is assigned to matches the 1.20.2 header prototype of $name.
+            // SAFETY: the field type this is assigned to matches the 1.23.7 header prototype of $name.
             *unsafe { lib.get(concat!($name, "\0").as_bytes()) }.map_err(|e| format!("libheif.dll: {}: {e}", $name))?
         };
     }
@@ -99,22 +87,12 @@ fn load_api() -> Result<Api, String> {
         image_get_height: sym!("heif_image_get_height"),
         image_get_plane_readonly2: sym!("heif_image_get_plane_readonly2"),
         image_release: sym!("heif_image_release"),
-        image_create: sym!("heif_image_create"),
-        image_add_plane: sym!("heif_image_add_plane"),
-        image_get_plane2: sym!("heif_image_get_plane2"),
-        context_get_encoder_for_format: sym!("heif_context_get_encoder_for_format"),
-        encoder_set_lossy_quality: sym!("heif_encoder_set_lossy_quality"),
-        encoder_release: sym!("heif_encoder_release"),
-        context_encode_image: sym!("heif_context_encode_image"),
-        context_write_to_file: sym!("heif_context_write_to_file"),
         image_handle_get_list_of_metadata_block_ids: sym!("heif_image_handle_get_list_of_metadata_block_IDs"),
         image_handle_get_metadata_size: sym!("heif_image_handle_get_metadata_size"),
         image_handle_get_metadata: sym!("heif_image_handle_get_metadata"),
         image_handle_get_color_profile_type: sym!("heif_image_handle_get_color_profile_type"),
         image_handle_get_raw_color_profile_size: sym!("heif_image_handle_get_raw_color_profile_size"),
         image_handle_get_raw_color_profile: sym!("heif_image_handle_get_raw_color_profile"),
-        context_add_exif_metadata: sym!("heif_context_add_exif_metadata"),
-        image_set_raw_color_profile: sym!("heif_image_set_raw_color_profile"),
         _lib: lib,
     })
 }
@@ -168,7 +146,7 @@ pub(crate) fn decode_heif(bytes: &[u8]) -> Result<HeifDecoded, LoadError> {
 }
 
 fn decode_with(api: &Api, bytes: &[u8]) -> Result<HeifDecoded, String> {
-    // SAFETY (whole block): every call matches its 1.20.2 prototype; every out pointer is checked for null and
+    // SAFETY (whole block): every call matches its 1.23.7 prototype; every out pointer is checked for null and
     // wrapped in a Guard before use; `bytes` is borrowed for the whole call and `ctx` never escapes it, so the buffer
     // outlives the context, as the without_copy API requires.
     unsafe {
@@ -253,63 +231,6 @@ unsafe fn read_icc(api: &Api, handle: Ptr) -> Option<Vec<u8>> {
     // SAFETY: libheif writes exactly get_raw_color_profile_size bytes, the buffer's length.
     check(unsafe { (api.image_handle_get_raw_color_profile)(handle, icc.as_mut_ptr().cast()) }).ok()?;
     Some(icc)
-}
-
-/// Test aid: writes `rgba` as an AV1-coded HEIF (quality 90), with an alpha plane when any pixel is not opaque.
-/// libheif's file API takes an ANSI path, so `path` must be ASCII.
-#[doc(hidden)]
-pub fn encode_av1_heif(rgba: &RgbaImage, path: &Path) -> Result<(), String> {
-    encode_av1_heif_with_metadata(rgba, path, None, None)
-}
-
-/// Test aid: `encode_av1_heif` plus an Exif block (`exif` is the TIFF structure, libheif prepends the offset) and a `prof` ICC profile.
-#[doc(hidden)]
-pub fn encode_av1_heif_with_metadata(rgba: &RgbaImage, path: &Path, exif: Option<&[u8]>, icc: Option<&[u8]>) -> Result<(), String> {
-    let api = api().map_err(|e| e.to_string())?;
-    let path = path.to_str().filter(|s| s.is_ascii()).ok_or("path must be ASCII")?;
-    let path = CString::new(path).map_err(|e| e.to_string())?;
-    let alpha = rgba.pixels().any(|p| p[3] != 255);
-    let (chroma, bpp) = if alpha { (CHROMA_INTERLEAVED_RGBA, 4) } else { (CHROMA_INTERLEAVED_RGB, 3) };
-    let (w, h) = rgba.dimensions();
-    let (cw, ch) = (c_int::try_from(w).map_err(|e| e.to_string())?, c_int::try_from(h).map_err(|e| e.to_string())?);
-    let row = w as usize * bpp;
-
-    // SAFETY (whole block): every call matches its 1.20.2 prototype; out pointers are null-checked and guarded;
-    // each row write stays within the plane (stride >= row, height rows of stride bytes).
-    unsafe {
-        let ctx = Guard::new((api.context_alloc)(), api.context_free, "context")?;
-        let mut img = null_mut();
-        check((api.image_create)(cw, ch, COLORSPACE_RGB, chroma, &mut img))?;
-        let img = Guard::new(img, api.image_release, "image")?;
-        check((api.image_add_plane)(img.ptr, CHANNEL_INTERLEAVED, cw, ch, 8))?;
-        if let Some(icc) = icc {
-            check((api.image_set_raw_color_profile)(img.ptr, c"prof".as_ptr(), icc.as_ptr().cast(), icc.len()))?;
-        }
-        let mut stride = 0usize;
-        let data = (api.image_get_plane2)(img.ptr, CHANNEL_INTERLEAVED, &mut stride);
-        if data.is_null() || stride < row {
-            return Err("invalid image plane".into());
-        }
-        for (y, src) in rgba.rows().enumerate() {
-            let dst = std::slice::from_raw_parts_mut(data.add(y * stride), row);
-            for (d, s) in dst.chunks_exact_mut(bpp).zip(src) {
-                d.copy_from_slice(&s.0[..bpp]);
-            }
-        }
-
-        let mut enc = null_mut();
-        check((api.context_get_encoder_for_format)(ctx.ptr, COMPRESSION_AV1, &mut enc))?;
-        let enc = Guard::new(enc, api.encoder_release, "AV1 encoder")?;
-        check((api.encoder_set_lossy_quality)(enc.ptr, 90))?;
-        let mut handle = null_mut();
-        check((api.context_encode_image)(ctx.ptr, img.ptr, enc.ptr, null(), &mut handle))?;
-        let handle = Guard::new(handle, api.image_handle_release, "encoded image handle")?;
-        if let Some(exif) = exif {
-            let len = c_int::try_from(exif.len()).map_err(|e| e.to_string())?;
-            check((api.context_add_exif_metadata)(ctx.ptr, handle.ptr, exif.as_ptr().cast(), len))?;
-        }
-        check((api.context_write_to_file)(ctx.ptr, path.as_ptr()))
-    }
 }
 
 /// Start of the TIFF structure in a HEIF Exif item: a 4-byte big-endian offset to the TIFF header, then the data. `None` when out of bounds or empty.

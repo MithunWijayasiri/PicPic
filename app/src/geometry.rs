@@ -62,22 +62,47 @@ pub fn placement(saved: &Saved, monitors: &[Rect]) -> Placement {
     }
 }
 
+/// The state a start opens in. As 1.x: a saved Minimized state comes back as Normal. Without a picture never maximized: that would be a
+/// screen of nothing.
+pub fn start_state(saved: WindowState, with_picture: bool) -> WindowState {
+    if saved == WindowState::Maximized && with_picture { WindowState::Maximized } else { WindowState::Normal }
+}
+
+/// Client size in physical px for a saved size in DIPs, reduced so that the window fits into the work area with its borders: one on each
+/// side, one at the bottom, none at the top.
+fn fitted((w, h): (u32, u32), scale: f32, work: (i32, i32), side: i32, bottom: i32) -> (i32, i32) {
+    let physical = |dips: u32| (dips as f32 * scale).round() as i32;
+    (physical(w).min(work.0.saturating_sub(2 * side)).max(1), physical(h).min(work.1.saturating_sub(bottom)).max(1))
+}
+
 /// In-memory geometry: drags and resizes fire on every tick, so only the last values are written, on close.
 pub struct Tracker {
     state: WindowState,
     fullscreen: bool,
     pos: Option<(i32, i32)>,
     size: Option<(u32, u32)>,
+    /// The window opened in another state than the saved one, which stays saved until the user maximizes the window.
+    keep_saved: bool,
 }
 
 impl Tracker {
-    pub fn new(state: WindowState) -> Self {
-        Self { state, fullscreen: false, pos: None, size: None }
+    /// `saved` is the stored state, `state` the one the window opens in.
+    pub fn new(saved: WindowState, state: WindowState) -> Self {
+        Self {
+            state,
+            fullscreen: false,
+            pos: None,
+            size: None,
+            keep_saved: saved == WindowState::Maximized && state != saved,
+        }
     }
 
-    /// True when the state changed: 1.x writes it to the registry right away.
+    /// True when the state changed and is to be saved: 1.x writes it to the registry right away.
     pub fn on_state(&mut self, state: WindowState) -> bool {
-        std::mem::replace(&mut self.state, state) != state
+        let changed = std::mem::replace(&mut self.state, state) != state;
+        // Minimizing and coming back says nothing about maximized or not.
+        self.keep_saved &= state != WindowState::Maximized;
+        changed && !self.keep_saved
     }
 
     fn recording(&self) -> bool {
@@ -150,8 +175,8 @@ pub fn monitors() -> Vec<Rect> {
     out
 }
 
-/// Sets the initial position, size and state on the Slint window before it is shown, so it opens in place without a jump.
-pub fn apply(window: &slint::Window, saved: &Saved) {
+/// Sets the initial position, size and `state` on the Slint window before it is shown, so it opens in place without a jump.
+pub fn apply(window: &slint::Window, saved: &Saved, state: WindowState) {
     let (w, h) = saved.size;
     let place = placement(saved, &monitors());
     let monitor = unsafe {
@@ -176,22 +201,23 @@ pub fn apply(window: &slint::Window, saved: &Saved) {
     };
     let (side, bottom) = crate::frame::border_sizes(dpi);
     let s = dpi as f32 / 96.0;
-    let (pw, ph) = ((w as f32 * s).round() as i32, (h as f32 * s).round() as i32);
+    let work = info.rcWork;
+    let (pw, ph) = match place {
+        Placement::At { .. } => ((w as f32 * s).round() as i32, (h as f32 * s).round() as i32),
+        Placement::Centered { .. } => fitted((w, h), s, (work.right - work.left, work.bottom - work.top), side, bottom),
+    };
     // The frame subclass turns the caption and the top border into client area: ask for that much less so the final client is w x h DIPs.
     window.set_size(slint::PhysicalSize::new(pw.max(1) as u32, (ph - bottom - caption).max(1) as u32));
     let (x, y) = match place {
         Placement::At { x, y, .. } => (x, y),
         // Final window rect: client plus the side borders and the bottom border.
-        Placement::Centered { .. } => {
-            let work = info.rcWork;
-            (
-                work.left + (work.right - work.left).saturating_sub(pw.saturating_add(2 * side)) / 2,
-                work.top + (work.bottom - work.top).saturating_sub(ph.saturating_add(bottom)) / 2,
-            )
-        }
+        Placement::Centered { .. } => (
+            work.left + (work.right - work.left).saturating_sub(pw.saturating_add(2 * side)) / 2,
+            work.top + (work.bottom - work.top).saturating_sub(ph.saturating_add(bottom)) / 2,
+        ),
     };
     window.set_position(slint::PhysicalPosition::new(x, y));
-    if saved.state == WindowState::Maximized {
+    if state == WindowState::Maximized {
         window.set_maximized(true);
     }
 }
@@ -309,8 +335,60 @@ mod tests {
     }
 
     #[test]
+    fn a_start_is_maximized_only_with_a_picture() {
+        use WindowState::*;
+        assert_eq!(start_state(Maximized, true), Maximized);
+        assert_eq!(start_state(Maximized, false), Normal);
+        for saved in [Normal, Minimized] {
+            assert_eq!((start_state(saved, true), start_state(saved, false)), (Normal, Normal));
+        }
+    }
+
+    #[test]
+    fn a_centered_window_fits_into_the_work_area() {
+        // (work area, scale, side border, bottom border) of common screens with a 48 DIP taskbar.
+        let full_hd = ((1920, 1032), 1.0, 8, 8);
+        let small = ((1366, 720), 1.0, 8, 8);
+        let at_125 = ((1920, 1020), 1.25, 9, 9);
+        let small_at_125 = ((1366, 708), 1.25, 9, 9);
+        let at_200 = ((1920, 984), 2.0, 13, 13);
+        let fit = |size, ((w, h), scale, side, bottom): ((i32, i32), f32, i32, i32)| {
+            let (cw, ch) = fitted(size, scale, (w, h), side, bottom);
+            assert!(cw > 0 && ch > 0 && cw + 2 * side <= w && ch + bottom <= h, "{size:?} at {scale}: {cw} x {ch}");
+            (cw, ch)
+        };
+        // The default size, kept where there is room.
+        assert_eq!(fit((1000, 680), full_hd), (1000, 680));
+        assert_eq!(fit((1000, 680), small), (1000, 680));
+        assert_eq!(fit((1000, 680), at_125), (1250, 850));
+        assert_eq!(fit((1000, 680), small_at_125), (1250, 699));
+        assert_eq!(fit((1000, 680), at_200), (1894, 971));
+        for screen in [full_hd, small, at_125, small_at_125, at_200] {
+            fit((u32::MAX, u32::MAX), screen);
+            fit((0, 0), screen);
+        }
+        // No monitor information.
+        assert_eq!(fitted((1000, 680), 1.0, (0, 0), 8, 8), (1, 1));
+    }
+
+    #[test]
+    fn a_normal_start_keeps_the_saved_maximized_state() {
+        use WindowState::*;
+        let mut t = Tracker::new(Maximized, Normal);
+        for state in [Normal, Minimized, Normal] {
+            assert!(!t.on_state(state), "{state:?}");
+        }
+        // The window's own geometry is still recorded.
+        t.on_resized(800, 600);
+        assert_eq!(t.size, Some((800, 600)));
+        // From here on the user decides.
+        assert!(t.on_state(Maximized));
+        assert!(t.on_state(Normal));
+    }
+
+    #[test]
     fn tracker_ignores_parking_position() {
-        let mut t = Tracker::new(WindowState::Normal);
+        let mut t = Tracker::new(WindowState::Normal, WindowState::Normal);
         t.on_moved(-32000, 10, WindowState::Normal);
         t.on_moved(10, -32000, WindowState::Normal);
         assert_eq!(t.pos, None);
@@ -320,7 +398,7 @@ mod tests {
 
     #[test]
     fn tracker_ignores_moves_and_resizes_unless_normal() {
-        let mut t = Tracker::new(WindowState::Maximized);
+        let mut t = Tracker::new(WindowState::Maximized, WindowState::Maximized);
         t.on_moved(-8, -8, WindowState::Maximized);
         t.on_resized(800, 600);
         assert_eq!((t.pos, t.size), (None, None));
@@ -336,7 +414,7 @@ mod tests {
     #[test]
     fn move_sent_before_the_state_change_follows_the_actual_state() {
         // Maximize: WM_MOVE (-8, -8) arrives while the tracked state is still Normal.
-        let mut t = Tracker::new(WindowState::Normal);
+        let mut t = Tracker::new(WindowState::Normal, WindowState::Normal);
         t.on_moved(100, 50, WindowState::Normal);
         t.on_moved(-8, -8, WindowState::Maximized);
         assert!(t.on_state(WindowState::Maximized));
@@ -354,7 +432,7 @@ mod tests {
 
     #[test]
     fn tracker_ignores_everything_while_fullscreen() {
-        let mut t = Tracker::new(WindowState::Normal);
+        let mut t = Tracker::new(WindowState::Normal, WindowState::Normal);
         t.set_fullscreen(true);
         t.on_moved(10, 20, WindowState::Normal);
         t.on_resized(800, 600);
@@ -366,7 +444,7 @@ mod tests {
 
     #[test]
     fn on_state_reports_only_changes() {
-        let mut t = Tracker::new(WindowState::Normal);
+        let mut t = Tracker::new(WindowState::Normal, WindowState::Normal);
         assert!(!t.on_state(WindowState::Normal));
         assert!(t.on_state(WindowState::Maximized));
         assert!(!t.on_state(WindowState::Maximized));
@@ -381,7 +459,7 @@ mod tests {
             load(&s),
             Saved {
                 pos: None,
-                size: (1280, 768),
+                size: (1000, 680),
                 state: WindowState::Normal
             }
         );
@@ -412,12 +490,12 @@ mod tests {
         s.set_width(900).unwrap();
         s.set_height(500).unwrap();
 
-        let mut t = Tracker::new(WindowState::Normal);
+        let mut t = Tracker::new(WindowState::Normal, WindowState::Normal);
         t.on_moved(300, 200, WindowState::Normal);
         t.flush(&s);
         assert_eq!((s.pos_x(), s.pos_y(), s.width(), s.height()), (Some(300), Some(200), 900, 500));
 
-        let mut t = Tracker::new(WindowState::Normal);
+        let mut t = Tracker::new(WindowState::Normal, WindowState::Normal);
         t.on_resized(1000, 700);
         t.flush(&s);
         assert_eq!((s.pos_x(), s.pos_y(), s.width(), s.height()), (Some(300), Some(200), 1000, 700));

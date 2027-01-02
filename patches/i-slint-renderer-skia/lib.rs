@@ -620,13 +620,13 @@ impl SkiaRenderer {
         })
     }
 
-    /// Releases every cache that holds a GPU-backed resource.
+    /// Releases every cache that holds a GPU-backed resource. PicPic: not the text layouts, which hold none. What was measured
+    /// from them would never be measured again (slint-ui/slint#15205).
     fn clear_graphics_caches(&self) {
         self.image_cache.clear_all();
         self.layer_cache.clear_all();
         self.path_cache.clear_all();
         self.box_shadow_cache.clear();
-        self.text_layout_cache.clear_all();
     }
 
     /// Reset the surface to a new surface. (destroy the previously set surface if any)

@@ -35,6 +35,8 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2022 Dragon, 2026 Mithun Wijayas
 
 !define MUI_FINISHPAGE_RUN "$INSTDIR\PicPic.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Launch PicPic"
+; The installed copy opens even while another one runs, as after /RELAUNCH.
+!define MUI_FINISHPAGE_RUN_PARAMETERS "--new-window"
 
 ; No directory page: the folder is always the default one, so updates and the app's install check find it.
 !insertmacro MUI_PAGE_INSTFILES
@@ -66,7 +68,7 @@ Function .onInit
 FunctionEnd
 
 Section "Install"
-  ; The app is not single-instance: another window still locks the exe and dlls, so check before replacing anything.
+  ; Several windows can be open, each its own process: any of them locks the exe and dlls, so check before replacing anything.
   ${If} ${FileExists} "$INSTDIR\PicPic.exe"
     retry:
     ClearErrors
@@ -108,7 +110,8 @@ Section "Install"
   ClearErrors
   ${GetOptions} $R0 "/RELAUNCH" $R1
   ${IfNot} ${Errors}
-    Exec '"$INSTDIR\PicPic.exe"'
+    ; Without the switch a PicPic running from another folder (the portable copy) would come to the front instead of the new version.
+    Exec '"$INSTDIR\PicPic.exe" --new-window'
   ${EndIf}
 SectionEnd
 

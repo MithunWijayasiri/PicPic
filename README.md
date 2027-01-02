@@ -14,13 +14,15 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 - Opens JPEG (including `.jfif`), PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC files, with no codecs to install.
 - Steps through the images of a folder in natural order, loading the next one in advance.
 - Zooms from 10% to 1000%, fits to the window or shows the actual size, pans by dragging and goes fullscreen.
-- Plays animated GIF and WebP, and lets you pick each size stored in an ICO file.
+- Plays animated GIF, WebP and PNG, and lets you pick each size stored in an ICO file.
 - Crops (free, original proportions, 1:1, 16:9, 16:10 or 4:3), rotates and flips.
-- Saves as JPEG, PNG, WebP, BMP, GIF, TIFF, TGA or JPEG XL, with a quality setting for JPEG and WebP. GIF and WebP keep their animation.
+- Saves as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA, with a quality setting for JPEG and WebP. GIF, WebP and PNG keep their animation.
+- Shows photos with a color profile, such as Display P3 or Adobe RGB, in their true colors.
 - Keeps EXIF data and the color profile when saving as JPEG, PNG or WebP.
 - Copies and pastes through the clipboard, and opens a file you drop on the window.
 - Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
 - Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
+- Opens the next picture in the window you already have, or in a new one if you prefer.
 - Stays above other windows when you turn on **Always on top**.
 - Sets the picture as shown, edits included, as your desktop wallpaper: fit, centered or tiled.
 - Has light and dark themes and an optional checkerboard behind transparent images.
@@ -52,6 +54,8 @@ To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 ## Usage
 
 Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, the back and forward mouse buttons, or the arrows that appear at the sides of the picture move through the folder.
+
+While PicPic runs, the next picture you open from Explorer replaces the one in its window, and starting PicPic again brings that window to the front. A picture gets a new window instead when it could cost you something: the first window has unsaved edits, is cropping or saving, or has a dialog open. To always get a new window, set **Settings > Open pictures in** to **A new window**.
 
 | Action | Shortcut |
 | --- | --- |
@@ -130,8 +134,7 @@ PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer)
 - [image](https://github.com/image-rs/image): image decoding, encoding and processing
 - [jxl-oxide](https://github.com/tirr-c/jxl-oxide): JPEG XL decoding
 - [resvg](https://github.com/linebender/resvg): SVG rendering
-- [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265), [dav1d](https://code.videolan.org/videolan/dav1d) and [aom](https://aomedia.googlesource.com/aom/): HEIC, HEIF and AVIF
-- [libjxl](https://github.com/libjxl/libjxl) with [Brotli](https://github.com/google/brotli): JPEG XL encoding
+- [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265) and [dav1d](https://code.videolan.org/videolan/dav1d): HEIC, HEIF and AVIF
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
 - [NSIS](https://nsis.sourceforge.io/): installer
 

@@ -22,6 +22,8 @@ export global AboutState {
     in property <string> error;
     in property <bool> failed-download;
     in property <bool> installable;
+    // Shows the third-party licenses in place of the About content.
+    in-out property <bool> credits;
     callback check();
     callback download();
     callback install();
@@ -30,8 +32,6 @@ export global AboutState {
 }
 
 export component AboutDialog inherits ContentDialog {
-    // Shows the third-party licenses in place of the About content.
-    property <bool> credits;
     // Hand-kept: the Cargo crates the app ships and the libraries compiled into the DLLs of native\.
     property <[{name: string, description: string, license: string, url: string}]> libraries: [
         { name: "Slint", description: "User interface toolkit", license: "Slint Royalty-free 2.0", url: "https://slint.dev" },
@@ -43,17 +43,14 @@ export component AboutDialog inherits ContentDialog {
         { name: "libheif", description: "HEIC, HEIF and AVIF support", license: "LGPL-3.0", url: "https://github.com/strukturag/libheif" },
         { name: "libde265", description: "HEVC decoding, used for HEIC", license: "LGPL-3.0", url: "https://github.com/strukturag/libde265" },
         { name: "dav1d", description: "AV1 decoding, used for AVIF", license: "BSD-2-Clause", url: "https://code.videolan.org/videolan/dav1d" },
-        { name: "aom", description: "AV1 codec, used for AVIF", license: "BSD-2-Clause", url: "https://aomedia.googlesource.com/aom/" },
-        { name: "libjxl", description: "JPEG XL encoding", license: "BSD-3-Clause", url: "https://github.com/libjxl/libjxl" },
-        { name: "Brotli", description: "Compression, used by libjxl", license: "MIT", url: "https://github.com/google/brotli" },
     ];
     changed open => {
         if !self.open {
-            root.credits = false;
+            AboutState.credits = false;
             AboutState.closed();
         }
     }
-    if !root.credits: VerticalLayout {
+    if !AboutState.credits: VerticalLayout {
         padding: 24px;
         // ContentDialogHeadingMargin 0,0,0,16
         HorizontalLayout {
@@ -62,7 +59,7 @@ export component AboutDialog inherits ContentDialog {
             Image {
                 width: 96px;
                 height: 96px;
-                source: @image-url("../../assets/PicPic.ico");
+                source: @image-url("../../assets/mark.svg");
                 image-fit: contain;
             }
             VerticalLayout {
@@ -78,15 +75,6 @@ export component AboutDialog inherits ContentDialog {
                     text: Tr.t("ABOUT_AUTHOR");
                     color: Theme.text-primary;
                     font-size: 12px;
-                }
-                HorizontalLayout {
-                    padding-top: 4px;
-                    alignment: start;
-                    HyperlinkButton {
-                        font-size: 12px;
-                        text: Tr.t("ABOUT_BASED_ON");
-                        url: "https://github.com/dragonofmercy/image-viewer";
-                    }
                 }
                 HorizontalLayout {
                     padding-top: 12px;
@@ -107,7 +95,7 @@ export component AboutDialog inherits ContentDialog {
                         font-size: 13px;
                         text: Tr.t("ABOUT_LINK_THIRD_PARTY_LICENSES");
                         clicked => {
-                            root.credits = true;
+                            AboutState.credits = true;
                         }
                     }
                 }
@@ -183,7 +171,7 @@ export component AboutDialog inherits ContentDialog {
             }
         }
     }
-    if root.credits: VerticalLayout {
+    if AboutState.credits: VerticalLayout {
         // ContentDialogHeadingMargin 0,0,0,16
         HorizontalLayout {
             padding: 24px;
@@ -192,7 +180,7 @@ export component AboutDialog inherits ContentDialog {
             IconButton {
                 glyph: "\u{F15B}";
                 clicked => {
-                    root.credits = false;
+                    AboutState.credits = false;
                 }
             }
             DialogTitle {

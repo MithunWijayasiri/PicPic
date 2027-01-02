@@ -19,7 +19,8 @@ use viewer_core::settings::Settings;
 use crate::crop::{self, Handle, Sel};
 use crate::document::{CropSession, Document, Loader, PictureCache, Route, Saver, Source, Stamp, frame_delay, next_icon_index, quality_for, reveal_offset, save_route, stamp};
 use crate::file_info;
-use crate::image_host::{ImageHost, buffer_of};
+use crate::handover::Busy;
+use crate::image_host::{ImageHost, buffer_of, srgb_buffer};
 use crate::jobs::Jobs;
 use crate::win::{clipboard, dialogs, locale, photo_print, print, shell, wallpaper};
 use crate::{AppState, Commands, IconSizeItem, MainWindow, PRODUCT_NAME, frame, ui_state, window_title};
@@ -87,6 +88,8 @@ pub struct Controller {
     close_pending: Cell<bool>,
     /// A Save As dialog or the shell's recycle UI is up (`SavingProcess` in 1.x): a second save or delete queued meanwhile is dropped.
     modal: Cell<bool>,
+    /// A copy of (`dialog-open`, `about-open`) for `busy`.
+    dialogs: Cell<(bool, bool)>,
     strings: Rc<RefCell<Strings>>,
     /// Frame timer of the playing animation. Held here so the controller dropping (or `stop_animation`) ends it.
     anim: slint::Timer,
@@ -111,6 +114,7 @@ impl Controller {
             wallpaper_jobs: Jobs::default(),
             close_pending: Cell::new(false),
             modal: Cell::new(false),
+            dialogs: Cell::default(),
             strings,
             anim: slint::Timer::default(),
             trace: std::env::var_os("PICPIC_TRACE").is_some(),
@@ -121,7 +125,8 @@ impl Controller {
             let c = weak.upgrade()?;
             // Not available while a caller holds the document or took the picture out: the host then shows a smaller level.
             let doc = c.doc.try_borrow().ok()?;
-            Some(buffer_of(doc.picture.as_ref()?.current()))
+            let picture = doc.picture.as_ref()?;
+            Some(srgb_buffer(picture, picture.current()))
         });
         let commands = ui.global::<Commands>();
         let c = &controller;
@@ -151,6 +156,7 @@ impl Controller {
         let c_wallpaper = controller.clone();
         commands.on_set_wallpaper(move |style| c_wallpaper.set_wallpaper(style));
         ui.on_dialog_closed(deferred(c, Self::dialog_closed));
+        ui.on_dialogs_changed(bind(c, Self::copy_dialogs));
         ui.on_window_activated(bind(c, Self::reload_if_changed));
         ui.on_crop_reset(bind(c, Self::crop_reset));
         ui.on_crop_apply(bind(c, Self::crop_apply));
@@ -199,10 +205,10 @@ impl Controller {
         self.refresh_ui();
         let c = self.clone();
         slint::Timer::single_shot(Duration::from_millis(50), move || {
-            if c.open_path(&path) {
+            // A load started meanwhile (a drop, a picture from another process) is the later choice and owns the loading state.
+            if c.doc.borrow().generation == generation && c.open_path(&path) {
                 return;
             }
-            // A load started meanwhile (a drop) owns the loading state: it clears it when it finishes.
             let idle = {
                 let mut doc = c.doc.borrow_mut();
                 let idle = doc.generation == generation;
@@ -229,6 +235,34 @@ impl Controller {
         }
         self.refresh_ui();
         true
+    }
+
+    /// Only from the event loop, unlike `busy`.
+    pub fn copy_dialogs(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            self.dialogs.set((ui.get_dialog_open(), ui.get_about_open()));
+        }
+    }
+
+    /// What another process has to know before it hands a request over. `closing` is the window's own state.
+    /// Asked from a window procedure, so it must not evaluate Slint properties.
+    pub fn busy(&self, closing: bool) -> Busy {
+        let (dialog, about) = self.dialogs.get();
+        // A borrowed document means that it is changing right now.
+        let (unsaved, cropping, saving) = self.doc.try_borrow().map_or((true, true, true), |doc| {
+            let i = doc.inputs();
+            (i.modified || doc.pasting(), i.cropping, i.saving)
+        });
+        Busy {
+            closing,
+            unsaved,
+            cropping,
+            saving,
+            dialog,
+            about,
+            native_dialog: self.modal.get(),
+            print_wizard: photo_print::is_open(),
+        }
     }
 
     /// `LoadImageFromPicker`: a file whose extension is not supported is ignored.
@@ -399,7 +433,7 @@ impl Controller {
         let picture = self.doc.borrow_mut().picture.take();
         let show_start = requested.map(|_| Instant::now());
         match &picture {
-            Some(p) if p.is_animated() => self.host.show_animated(p.current()),
+            Some(p) if p.is_animated() => self.host.show_animated(p),
             Some(p) => self.host.show(p),
             None => self.host.clear(),
         }
@@ -674,7 +708,7 @@ impl Controller {
         let animated = picture.is_animated();
         if animated {
             self.stop_animation();
-            self.host.show_animated(picture.current());
+            self.host.show_animated(&picture);
         } else {
             self.host.show(&picture);
         }
@@ -686,7 +720,7 @@ impl Controller {
         }
     }
 
-    /// `Context.Save`: overwrites the file in place, or routes to Save As (pasted content, svg, ico).
+    /// `Context.Save`: overwrites the file in place, or routes to Save As (pasted content, svg, ico, files whose other pages or frames would be lost).
     fn save(&self) {
         if self.dialog_open() {
             return;
@@ -696,7 +730,8 @@ impl Controller {
         }
         let route = {
             let doc = self.doc.borrow();
-            save_route(doc.picture.as_ref().is_some_and(Picture::modified), doc.path.as_deref())
+            let picture = doc.picture.as_ref();
+            save_route(picture.is_some_and(Picture::modified), picture.is_some_and(Picture::partial), doc.path.as_deref())
         };
         match route {
             Route::Nothing => {}
@@ -841,7 +876,7 @@ impl Controller {
         let (pixels, name) = {
             let doc = self.doc.borrow();
             let Some(picture) = doc.picture.as_ref() else { return };
-            (picture.current().clone(), self.print_name(&doc))
+            (picture.current_srgb().into_owned(), self.print_name(&doc))
         };
         if let Some(Err(e)) = self.exclusive(move || print::print(hwnd, pixels, &name)) {
             eprintln!("cannot print the image: {e}");
@@ -868,7 +903,7 @@ impl Controller {
         if let Some(path) = doc.path.as_deref().filter(|p| !picture.modified() && photo_print::prints_as_is(p) && exists(p)) {
             return Ok(path.to_path_buf());
         }
-        photo_print::write_temp(picture.current(), &self.print_name(&doc))
+        photo_print::write_temp(&picture.current_srgb(), &self.print_name(&doc))
     }
 
     /// Job and file name of a print: the file's name, or the pasted-content text.
@@ -984,7 +1019,7 @@ impl Controller {
         let pixels = {
             let doc = self.doc.borrow();
             let allowed = ui_state::flags(&doc.inputs()).image_commands;
-            doc.picture.as_ref().filter(|_| allowed).map(|p| p.current().clone())
+            doc.picture.as_ref().filter(|_| allowed).map(|p| p.current_srgb().into_owned())
         };
         let Some(pixels) = pixels else { return };
         self.wallpaper_jobs.run(move || {
@@ -1028,7 +1063,7 @@ impl Controller {
             let Some(p) = doc.picture.as_ref().filter(|p| p.is_animated()) else { return };
             let frames = p.frames();
             let index = if index < frames.len() { index } else { 0 };
-            (index, buffer_of(&frames[index].pixels))
+            (index, srgb_buffer(p, &frames[index].pixels))
         };
         self.host.set_frame(buffer.1);
         self.schedule_frame(buffer.0);
@@ -1121,6 +1156,7 @@ impl Controller {
         app.set_edit_external(flags.edit_external);
         app.set_navigate(flags.navigate);
         app.set_icon_strip(flags.icon_strip);
+        ui.set_welcome(ui_state::welcome(&inputs));
         let strings = self.strings.borrow();
         let prefix = ui_state::title_prefix(&inputs, &strings.get("SYSTEM_LOADING"), &strings.get("SYSTEM_PASTED_CONTENT"));
         ui.set_title_text(window_title(prefix.as_deref()).into());

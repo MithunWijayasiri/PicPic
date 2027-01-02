@@ -4,14 +4,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 
 use image::{DynamicImage, RgbaImage};
+use viewer_core::files::{extension_of, normalize_extension};
 
 pub fn fixture_dir() -> tempfile::TempDir {
     copy_native_dlls();
     tempfile::tempdir().expect("create temp dir")
 }
 
-/// libheif and libjxl load from the folder of the running exe. Copies `native\*.dll` next to this test executable,
-/// once per process. A test must get here before its first load: the loaders cache a failure.
+/// libheif loads from the folder of the running exe. Copies `native\*.dll` next to this test executable,
+/// once per process. A test must get here before its first load: the loader caches a failure.
 fn copy_native_dlls() {
     static COPIED: Once = Once::new();
     COPIED.call_once(|| {
@@ -39,8 +40,7 @@ pub fn sample_image(w: u32, h: u32) -> RgbaImage {
 pub fn save_sample(dir: &tempfile::TempDir, name: &str, w: u32, h: u32) -> PathBuf {
     let path = dir.path().join(name);
     let img = DynamicImage::ImageRgba8(sample_image(w, h));
-    let lower = name.to_ascii_lowercase();
-    let img = if lower.ends_with(".jpg") || lower.ends_with(".jfif") { DynamicImage::ImageRgb8(img.to_rgb8()) } else { img };
+    let img = if extension_of(&path).is_some_and(|e| normalize_extension(&e) == ".jpg") { DynamicImage::ImageRgb8(img.to_rgb8()) } else { img };
     img.save(&path).expect("save sample");
     path
 }
@@ -188,4 +188,22 @@ pub fn save_animated_webp(dir: &tempfile::TempDir, name: &str, frames: u32, dela
         enc.add_frame(webp::AnimFrame::from_rgba(img.as_raw(), 8, 6, (i as u32 * delay_ms) as i32));
     }
     write_bytes(dir, name, &enc.encode())
+}
+
+/// Writes an animated PNG of `frames` 8x6 solid-color frames (see `anim_color`), each shown for `delay_ms`, with 16-bit channels when `deep`.
+pub fn save_animated_png(dir: &tempfile::TempDir, name: &str, frames: u32, delay_ms: u16, deep: bool) -> PathBuf {
+    let mut out = Vec::new();
+    let mut enc = png::Encoder::new(&mut out, 8, 6);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(if deep { png::BitDepth::Sixteen } else { png::BitDepth::Eight });
+    enc.set_animated(frames, 0).unwrap();
+    enc.set_frame_delay(delay_ms, 1000).unwrap();
+    let mut writer = enc.write_header().unwrap();
+    for i in 0..frames {
+        // A byte written twice is the same level in 16 bits.
+        let bytes = RgbaImage::from_pixel(8, 6, anim_color(i)).into_raw();
+        writer.write_image_data(&bytes.iter().flat_map(|&b| std::iter::repeat_n(b, 1 + usize::from(deep))).collect::<Vec<_>>()).unwrap();
+    }
+    writer.finish().unwrap();
+    write_bytes(dir, name, &out)
 }

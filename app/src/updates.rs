@@ -53,8 +53,8 @@ struct Checked {
 /// Blocking operations of one update source. Errors are the UI message: empty for a network failure.
 trait Backend: Send + Sync {
     fn installed(&self) -> bool;
-    /// A check already found the update that `download` fetches.
-    fn has_latest(&self) -> bool;
+    /// Version of the update that a check already found and `download` fetches.
+    fn latest_version(&self) -> Option<String>;
     /// Version of the downloaded package not applied yet (no network).
     fn pending_version(&self) -> Option<String>;
     /// The remote latest version when it is newer than the running one, with the pending package looked up on the same worker.
@@ -107,10 +107,11 @@ impl Source {
     }
 }
 
-/// ureq has no timeout by default; a per-read limit ends a stalled download without capping a slow but progressing one.
+/// ureq has no timeout by default and ignores native-tls unless asked; a per-read limit ends a stalled download without capping a slow but progressing one.
 fn web_agent() -> ureq::Agent {
     let ten = Some(Duration::from_secs(10));
-    ureq::Agent::config_builder().timeout_resolve(ten).timeout_connect(ten).timeout_per_read(Some(Duration::from_secs(30))).build().into()
+    let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    ureq::Agent::config_builder().tls_config(tls).timeout_resolve(ten).timeout_connect(ten).timeout_per_read(Some(Duration::from_secs(30))).build().into()
 }
 
 /// Version of `name` when it is exactly a setup file name.
@@ -208,8 +209,8 @@ impl Backend for Feed {
         install::is_installed()
     }
 
-    fn has_latest(&self) -> bool {
-        self.latest().is_some()
+    fn latest_version(&self) -> Option<String> {
+        self.latest().map(|l| l.version)
     }
 
     fn pending_version(&self) -> Option<String> {
@@ -346,6 +347,17 @@ impl Updates {
         self.download.get() != Download::None || *self.state.borrow() == State::Checking
     }
 
+    /// Another window can have downloaded the update since the state was set: About then offers Install.
+    pub fn find_pending(&self) {
+        if self.busy() || !matches!(self.state(), State::Idle | State::UpToDate | State::Available) || !self.backend.installed() {
+            return;
+        }
+        // As in `on_msg`: a known newer version is still to be downloaded.
+        if self.backend.pending_version().is_some_and(|pending| self.backend.latest_version().is_none_or(|v| v == pending)) {
+            self.set_state(State::Ready);
+        }
+    }
+
     /// Manual check (About button).
     pub fn check(self: &Rc<Self>) {
         if self.busy() {
@@ -380,7 +392,7 @@ impl Updates {
             return self.set_state(State::Downloading(p));
         }
         // Ready is final only when this process checked: one started by the toast must look for a version newer than the pending package.
-        if self.busy() || (*self.state.borrow() == State::Ready && self.backend.has_latest()) {
+        if self.busy() || (*self.state.borrow() == State::Ready && self.backend.latest_version().is_some()) {
             return;
         }
         if !self.backend.installed() {
@@ -466,7 +478,7 @@ impl Updates {
 
 /// Worker body of `download`.
 fn run_download(backend: &dyn Backend, post: &Post) -> State {
-    if !backend.has_latest() {
+    if backend.latest_version().is_none() {
         match backend.check() {
             Ok(Checked { latest: Some(l), pending: Some(p) }) if l == p => return State::Ready,
             Ok(Checked { latest: Some(_), .. }) => {}
@@ -514,8 +526,8 @@ mod tests {
         fn installed(&self) -> bool {
             self.installed
         }
-        fn has_latest(&self) -> bool {
-            self.has_latest
+        fn latest_version(&self) -> Option<String> {
+            self.check.clone().ok().flatten().filter(|_| self.has_latest)
         }
         fn pending_version(&self) -> Option<String> {
             self.pending.clone()
@@ -688,7 +700,7 @@ mod tests {
     fn folder_feed_round_trip() {
         let r = feed_rig("round-trip", &full_json(), feed::tests::TEST_PAYLOAD);
         assert_eq!(r.feed.check().unwrap().latest.as_deref(), Some("99.0.0"));
-        assert!(r.feed.has_latest());
+        assert!(r.feed.latest_version().is_some());
         let max = AtomicUsize::new(0);
         assert_eq!(
             r.feed.download(&|p| {
@@ -739,7 +751,7 @@ mod tests {
     fn version_only_feed_is_up_to_date() {
         let r = feed_rig("version-only", r#"{"version":"99.0.0"}"#, feed::tests::TEST_PAYLOAD);
         assert_eq!(r.feed.check().unwrap().latest, None);
-        assert!(!r.feed.has_latest());
+        assert!(r.feed.latest_version().is_none());
     }
 
     #[test]
@@ -814,6 +826,37 @@ mod tests {
     fn starts_ready_with_a_pending_package() {
         assert_eq!(rig(fake(Ok(None), Some("2.1.0"))).updates.state(), State::Ready);
         assert_eq!(rig(fake(Ok(None), None)).updates.state(), State::Idle);
+    }
+
+    #[test]
+    fn a_package_downloaded_by_another_window_is_offered() {
+        for (latest, state) in [(None, State::UpToDate), (Some("2.1.0"), State::Available)] {
+            let r = rig(fake(Ok(latest), Some("2.1.0")));
+            r.updates.on_msg(checked(latest, None, false));
+            assert_eq!(r.updates.state(), state);
+            r.updates.find_pending();
+            assert_eq!(r.updates.state(), State::Ready);
+            assert_eq!(r.seen.borrow().last(), Some(&(State::Ready, false)));
+        }
+
+        let r = rig(fake(Ok(Some("2.2.0")), Some("2.1.0")));
+        r.updates.on_msg(checked(Some("2.2.0"), None, false));
+        r.updates.find_pending();
+        assert_eq!(r.updates.state(), State::Available);
+    }
+
+    #[test]
+    fn a_pending_package_does_not_interrupt_a_download() {
+        let r = rig(Fake {
+            has_latest: false,
+            ..fake(Ok(Some("2.2.0")), Some("2.1.0"))
+        });
+        r.updates.download();
+        r.updates.find_pending();
+        assert_eq!(r.updates.state(), State::Downloading(0));
+        r.updates.abandon();
+        r.updates.find_pending();
+        assert_eq!(r.updates.state(), State::Available);
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::path::Path;
 
@@ -5,8 +6,10 @@ use image::codecs::tiff::TiffDecoder;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, RgbaImage};
 
 use crate::files::extension_of;
+use animated::Sniffed;
 
 mod animated;
+mod color;
 mod heif;
 mod ico;
 mod jxl;
@@ -15,10 +18,7 @@ mod save;
 mod shooting;
 mod svg;
 
-#[doc(hidden)]
-pub use heif::{encode_av1_heif, encode_av1_heif_with_metadata};
-#[doc(hidden)]
-pub use jxl::encode_jxl;
+pub use color::ToSrgb;
 pub use save::{Flip, Rotate, SaveError};
 pub use shooting::Shooting;
 pub use svg::VectorSource;
@@ -89,7 +89,10 @@ pub struct Picture {
     bits_per_pixel: u16,
     modified: bool,
     exif: Option<Vec<u8>>,
-    icc: Option<Vec<u8>>,
+    /// The pixels stay in this profile as decoded, so a save that keeps it loses nothing.
+    profile: Option<color::Profile>,
+    /// The file holds more pages or frames than were loaded.
+    partial: bool,
     /// Kept only while an SVG is unedited.
     vector: Option<VectorSource>,
     /// SVG units for anything loaded from an SVG, edits included; None for bitmaps.
@@ -114,13 +117,16 @@ pub fn load_path(path: &Path) -> Result<Picture, LoadError> {
             let d = heif::decode_heif(&std::fs::read(path)?)?;
             Ok(Picture {
                 exif: d.exif,
-                icc: d.icc,
+                profile: d.icc.map(color::Profile::new),
                 ..Picture::from_rgba(d.pixels, if d.has_alpha { 32 } else { 24 })
             })
         }
         ".jxl" => {
-            let (pixels, has_alpha) = jxl::decode_jxl(&std::fs::read(path)?)?;
-            Ok(Picture::from_rgba(pixels, if has_alpha { 32 } else { 24 }))
+            let d = jxl::decode_jxl(&std::fs::read(path)?)?;
+            Ok(Picture {
+                partial: d.animated,
+                ..Picture::from_rgba(d.pixels, if d.has_alpha { 32 } else { 24 })
+            })
         }
         _ => Err(LoadError::Unsupported(ext)),
     }
@@ -134,9 +140,10 @@ pub fn load_from_rgba(pixels: RgbaImage) -> Picture {
 }
 
 fn load_native(path: &Path) -> Result<Picture, LoadError> {
-    if let Some(pic) = animated::load_animated(path)? {
-        return Ok(pic);
-    }
+    let mut partial = match animated::load_animated(path)? {
+        Sniffed::Animated(picture) => return Ok(picture),
+        Sniffed::Still { partial } => partial,
+    };
     let mut reader = ImageReader::open(path)?.with_guessed_format()?;
     reader.limits(decode_limits());
     let is_tiff = reader.format() == Some(ImageFormat::Tiff);
@@ -151,13 +158,17 @@ fn load_native(path: &Path) -> Result<Picture, LoadError> {
         // image's TiffDecoder::set_limits caps tag values to the pixel buffer size, dropping the ICC of small images: retry at the tiff crate's own limits.
         icc = std::fs::File::open(path).ok().and_then(|f| TiffDecoder::new(std::io::BufReader::new(f)).ok()).and_then(|mut d| metadata::read(&mut d).1);
     }
+    if is_tiff {
+        partial = std::fs::File::open(path).is_ok_and(|f| tiff::decoder::Decoder::new(std::io::BufReader::new(f)).is_ok_and(|d| d.more_images()));
+    }
     let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
     let bits = decoder.color_type().bits_per_pixel();
     let mut img = DynamicImage::from_decoder(decoder)?;
     img.apply_orientation(orientation);
     Ok(Picture {
         exif,
-        icc,
+        profile: icc.map(color::Profile::new),
+        partial,
         ..Picture::from_rgba(img.into_rgba8(), bits)
     })
 }
@@ -171,7 +182,8 @@ impl Picture {
             bits_per_pixel,
             modified: false,
             exif: None,
-            icc: None,
+            profile: None,
+            partial: false,
             vector: None,
             display: None,
         }
@@ -185,7 +197,8 @@ impl Picture {
             bits_per_pixel: 32,
             modified: false,
             exif: None,
-            icc: None,
+            profile: None,
+            partial: false,
             vector: None,
             display: None,
         }
@@ -268,16 +281,40 @@ impl Picture {
         }
     }
 
-    /// Top-down BGRA with straight alpha, as the clipboard path expects.
+    /// The conversion the pixels need to be shown; None when they are sRGB already.
+    pub fn to_srgb(&self) -> Option<&ToSrgb> {
+        self.profile.as_ref()?.to_srgb.as_ref()
+    }
+
+    /// `pixels` (a frame of this picture) in sRGB.
+    pub fn in_srgb<'a>(&self, pixels: &'a RgbaImage) -> Cow<'a, RgbaImage> {
+        match self.to_srgb() {
+            Some(t) => Cow::Owned(t.convert(pixels)),
+            None => Cow::Borrowed(pixels),
+        }
+    }
+
+    /// `current` in sRGB.
+    pub fn current_srgb(&self) -> Cow<'_, RgbaImage> {
+        self.in_srgb(self.current())
+    }
+
+    /// Top-down sRGB BGRA with straight alpha, as the clipboard path expects.
     pub fn bgra_pixels(&self) -> (Vec<u8>, u32, u32) {
-        let img = self.current();
-        let mut bytes = img.as_raw().clone();
+        let img = self.current_srgb().into_owned();
+        let (w, h) = img.dimensions();
+        let mut bytes = img.into_raw();
         bytes.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.swap(0, 2));
-        (bytes, img.width(), img.height())
+        (bytes, w, h)
     }
 
     pub fn modified(&self) -> bool {
         self.modified
+    }
+
+    /// Saving over the file this was loaded from would drop its other pages or frames.
+    pub fn partial(&self) -> bool {
+        self.partial
     }
 
     /// Raw EXIF payload: the TIFF structure from its byte-order mark, without the "Exif\0\0" prefix. Its Orientation is 1: the loader already applied it.
@@ -286,6 +323,6 @@ impl Picture {
     }
 
     pub fn icc_profile(&self) -> Option<&[u8]> {
-        self.icc.as_deref()
+        self.profile.as_ref().map(|p| &p.icc[..])
     }
 }

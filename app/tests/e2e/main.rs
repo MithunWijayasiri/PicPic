@@ -4,10 +4,11 @@
 
 mod app;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use app::{ALT, App, CONTROL, ESCAPE, F1, F10, F11, RIGHT, Shown, picture};
-use viewer_core::settings::Theme;
+use app::{ALT, App, CONTROL, ESCAPE, Environment, F1, F10, F11, RIGHT, Shown, TAB, picture, wait_until};
+use viewer_core::settings::{OpenIn, Theme, WindowState};
 use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTCLIENT};
 
 /// The button that keeps the window above the others.
@@ -69,6 +70,20 @@ fn next_and_previous_walk_the_folder() {
     shows(1);
     click("FOOTER_TOOLBAR_IMAGE_PREVIOUS");
     shows(0);
+}
+
+/// The name in the bar was once cut off at the width of the "Loading" text before it, whatever its length.
+#[test]
+fn the_file_name_gets_the_width_it_needs() {
+    let pictures = Pictures::new();
+    let short = pictures.add("1.png", 320, 200, [0, 1, 2, 3]);
+    let long = "2 with a longer name.png";
+    pictures.add(long, 320, 200, [3, 2, 1, 0]);
+    let app = App::start("name", Theme::Dark, Some(&short));
+    let short = app.wait("the short name", |app| app.text_width("1.png"));
+    app.hover_picture();
+    app.click("FOOTER_TOOLBAR_IMAGE_NEXT");
+    app.wait("more room for the long name", |app| app.text_width(long).filter(|&width| width > short * 2.0));
 }
 
 /// The buttons of the bar reach the app; the rest of it is the window's caption, so it drags, maximizes and has the system menu.
@@ -270,6 +285,199 @@ fn the_wallpaper_entry_is_reachable_in_the_smallest_window() {
     });
 }
 
+#[test]
+fn an_empty_window_shows_the_welcome_screen_until_a_picture_opens() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let app = App::start("welcome", Theme::Dark, None);
+    app.wait_string("WELCOME_DROP");
+    app.wait("the button to take the pointer", |app| app.hit_button("WELCOME_OPEN").filter(|&hit| hit == HTCLIENT));
+    assert_eq!(app.client_size(), Some((1000, 680)));
+    let before = app.window_rect();
+    // The keyboard is on the button, which goes away with the welcome screen.
+    app.press(&[], TAB);
+    app.hand_over(Some(&file));
+    app.wait_shown("the picture", |shown| shown.quarters == [0, 1, 2, 3]);
+    app.wait_string_gone("WELCOME_DROP");
+    app.wait_button_gone("WELCOME_OPEN");
+    // Winit grows the window when a size limit changes.
+    assert_eq!(app.window_rect(), before);
+    app.press(&[ALT], RIGHT);
+    app.wait_shown("the shortcuts to work", |shown| shown.quarters == [2, 0, 3, 1]);
+}
+
+#[test]
+fn a_broken_file_has_no_welcome_screen() {
+    let pictures = Pictures::new();
+    let file = pictures.add_broken("broken.png");
+    let app = App::start("welcome-broken", Theme::Dark, Some(&file));
+    app.wait_string("SYSTEM_LOADING_ERROR");
+    app.wait_string_gone("WELCOME_DROP");
+}
+
+#[test]
+fn a_start_without_a_picture_is_never_maximized() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let environment = Rc::new(Environment::new("state", Theme::Dark));
+    let settings = environment.settings();
+    settings.set_window_state(WindowState::Maximized).expect("set the state");
+    settings.set_open_in(OpenIn::NewWindow).expect("set the window to open in");
+
+    let empty = App::start_in("state-empty", environment.clone(), None);
+    empty.wait_string("WELCOME_DROP");
+    assert_eq!(empty.state(), Some(WindowState::Normal));
+    // Nor does coming back from the taskbar count as the user's choice.
+    empty.minimize();
+    empty.restore();
+    assert_eq!(settings.window_state(), WindowState::Maximized);
+
+    let app = App::start_in("state-picture", environment, Some(&file));
+    app.wait_shown("the picture", |_| true);
+    app.wait_state(WindowState::Maximized);
+    assert_eq!(settings.window_state(), WindowState::Maximized);
+}
+
+#[test]
+fn a_second_launch_opens_its_picture_in_the_first_window() {
+    let pictures = Pictures::new();
+    let first = pictures.add("first.png", 320, 200, [0, 1, 2, 3]);
+    let second = pictures.add("second \u{5199}\u{771F} \u{e9}.png", 320, 200, [3, 2, 1, 0]);
+    let app = App::start("one-window", Theme::Dark, Some(&first));
+    app.wait_shown("the first picture", |shown| shown.quarters == [0, 1, 2, 3]);
+    let before = app.window_rect();
+    app.hand_over(Some(&second));
+    app.wait_title("the second file name in the title", |title| title.starts_with("second \u{5199}\u{771F} \u{e9}.png"));
+    app.wait_shown("the second picture", |shown| shown.quarters == [3, 2, 1, 0]);
+    assert_eq!(app.window_rect(), before);
+}
+
+#[test]
+fn a_second_launch_without_a_file_keeps_the_picture() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let app = App::start("one-window-show", Theme::Dark, Some(&file));
+    let shown = app.wait_shown("the picture", |_| true);
+    let title = app.title();
+    app.minimize();
+    app.hand_over(None);
+    app.wait_state(WindowState::Normal);
+    app.wait_shown("the same picture", |now| *now == shown);
+    assert_eq!(app.title(), title);
+}
+
+#[test]
+fn a_minimized_window_comes_back_maximized_for_the_next_picture() {
+    let pictures = Pictures::new();
+    let first = pictures.add("first.png", 320, 200, [0, 1, 2, 3]);
+    let second = pictures.add("second.png", 320, 200, [3, 2, 1, 0]);
+    let app = App::start("one-window-state", Theme::Dark, Some(&first));
+    app.wait_shown("the first picture", |_| true);
+    app.maximize();
+    app.minimize();
+    app.hand_over(Some(&second));
+    app.wait_state(WindowState::Maximized);
+    app.wait_shown("the second picture", |shown| shown.quarters == [3, 2, 1, 0]);
+}
+
+#[test]
+fn an_unsaved_edit_sends_the_next_picture_to_a_window_of_its_own() {
+    let pictures = Pictures::new();
+    let first = pictures.add("first.png", 320, 200, [0, 1, 2, 3]);
+    let second = pictures.add("second.png", 320, 200, [3, 2, 1, 0]);
+    let app = App::start("unsaved", Theme::Dark, Some(&first));
+    app.wait_shown("the first picture", |_| true);
+    app.press(&[ALT], RIGHT);
+    let rotated = [2, 0, 3, 1];
+    app.wait_shown("the rotated picture", |shown| shown.quarters == rotated);
+    let title = app.wait_title("the mark of an unsaved change", |title| !title.starts_with("first.png"));
+
+    let other = app.start_beside("unsaved-other", Some(&second));
+    other.wait_shown("the second picture", |shown| shown.quarters == [3, 2, 1, 0]);
+    app.wait_shown("the edit", |shown| shown.quarters == rotated);
+    assert_eq!(app.title(), title);
+}
+
+#[test]
+fn an_open_dialog_keeps_its_window() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let app = App::start("dialog", Theme::Dark, None);
+    app.press(&[], F10);
+    app.wait_string("SETTINGS_FIELD_THEME");
+    let other = app.start_beside("dialog-other", Some(&file));
+    other.wait_shown("the picture", |_| true);
+    app.wait_string("SETTINGS_FIELD_THEME");
+}
+
+/// The toast buttons launch these addresses. No download: that needs the network.
+#[test]
+fn an_about_launch_opens_the_dialog_where_no_edit_can_be_lost() {
+    let pictures = Pictures::new();
+    let file = pictures.add("photo.png", 320, 200, [0, 1, 2, 3]);
+    let about = Some(Path::new("picpic:about"));
+    let app = App::start("about", Theme::Dark, Some(&file));
+    app.wait_shown("the picture", |_| true);
+    app.hand_over(about);
+    app.wait_string("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    // The licenses would hide the update that the notification is about.
+    app.click_entry("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    app.wait_string_gone("ABOUT_AUTHOR");
+    app.hand_over(about);
+    app.wait_string("ABOUT_AUTHOR");
+    app.press(&[], ESCAPE);
+    app.wait_string_gone("ABOUT_LINK_THIRD_PARTY_LICENSES");
+
+    app.press(&[ALT], RIGHT);
+    let rotated = [2, 0, 3, 1];
+    app.wait_shown("the rotated picture", |shown| shown.quarters == rotated);
+    app.wait_title("the mark of an unsaved change", |title| !title.starts_with("photo.png"));
+    let other = app.start_beside("about-other", about);
+    other.wait_string("ABOUT_LINK_THIRD_PARTY_LICENSES");
+    app.wait_shown("the edit", |shown| shown.quarters == rotated);
+}
+
+/// Chosen in the dialog, so this covers its wiring too.
+#[test]
+fn the_setting_opens_each_picture_in_a_new_window() {
+    let pictures = Pictures::new();
+    let first = pictures.add("first.png", 320, 200, [0, 1, 2, 3]);
+    let second = pictures.add("second.png", 320, 200, [3, 2, 1, 0]);
+    let mut app = App::start("new-window", Theme::Dark, Some(&first));
+    app.wait_shown("the first picture", |_| true);
+    app.press(&[], F10);
+    app.choose_last("SETTINGS_FIELD_OPEN_IN", "SETTINGS_FIELD_OPEN_IN_NEW_WINDOW");
+    app.wait("the setting to be saved", |app| (app.settings().open_in() == OpenIn::NewWindow).then_some(()));
+    app.press(&[], ESCAPE);
+    app.wait_string_gone("SETTINGS_FIELD_THEME");
+
+    let other = app.start_beside("new-window-other", Some(&second));
+    other.wait_shown("the second picture", |shown| shown.quarters == [3, 2, 1, 0]);
+    app.wait_shown("the first picture", |shown| shown.quarters == [0, 1, 2, 3]);
+    assert!(!app.has_exited());
+}
+
+/// As Explorer does for several selected files. How many windows open depends on how fast the first one starts.
+#[test]
+fn simultaneous_starts_end_in_a_window() {
+    let pictures = Pictures::new();
+    let files: Vec<_> = (0..5).map(|i| pictures.add(&format!("photo{i}.png"), 320, 200, [0, 1, 2, 3])).collect();
+    let environment = Environment::new("simultaneous", Theme::Dark);
+    let mut processes: Vec<_> = files.iter().map(|file| environment.launch(Some(file))).collect();
+    let windows = wait_until("each process to show a picture or to exit", || {
+        let mut windows = 0;
+        for process in &mut processes {
+            match process.exited() {
+                Some(status) => assert!(status.success(), "{status}"),
+                None if process.title().starts_with("photo") => windows += 1,
+                None => return None,
+            }
+        }
+        Some(windows)
+    });
+    assert!(windows >= 1, "no window is left");
+}
+
 /// Not compared with anything: they are for people to look at. Each state is waited for, so a state that does not appear fails.
 fn screenshots(prefix: &str, theme: Theme) {
     let pictures = Pictures::new();
@@ -277,7 +485,10 @@ fn screenshots(prefix: &str, theme: Theme) {
     pictures.add_broken("photo-broken.png");
     {
         let app = App::start(&format!("{prefix}-empty"), theme, None);
+        app.wait_string("WELCOME_DROP");
         app.screenshot(&format!("{prefix}-1-empty"));
+        app.smallest();
+        app.screenshot(&format!("{prefix}-1-empty-smallest-window"));
     }
     let app = App::start(prefix, theme, Some(&file));
     let shot = |state: &str| app.screenshot(&format!("{prefix}-{state}"));
@@ -309,7 +520,7 @@ fn screenshots(prefix: &str, theme: Theme) {
     app.wait_string_gone("TRANSFORM_CROP_RESET");
 
     app.press(&[], F10);
-    app.wait_string("SETTINGS_FIELD_THEME");
+    app.wait_string("SETTINGS_FIELD_OPEN_IN");
     shot("7-settings");
     app.press(&[], ESCAPE);
     app.wait_string_gone("SETTINGS_FIELD_THEME");
