@@ -134,7 +134,7 @@ PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer)
 - [image](https://github.com/image-rs/image): image decoding, encoding and processing
 - [jxl-oxide](https://github.com/tirr-c/jxl-oxide): JPEG XL decoding
 - [resvg](https://github.com/linebender/resvg): SVG rendering
-- [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265), [dav1d](https://code.videolan.org/videolan/dav1d) and [aom](https://aomedia.googlesource.com/aom/): HEIC, HEIF and AVIF
+- [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265) and [dav1d](https://code.videolan.org/videolan/dav1d): HEIC, HEIF and AVIF
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
 - [NSIS](https://nsis.sourceforge.io/): installer
 
