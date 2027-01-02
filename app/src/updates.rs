@@ -107,10 +107,11 @@ impl Source {
     }
 }
 
-/// ureq has no timeout by default; a per-read limit ends a stalled download without capping a slow but progressing one.
+/// ureq has no timeout by default and ignores native-tls unless asked; a per-read limit ends a stalled download without capping a slow but progressing one.
 fn web_agent() -> ureq::Agent {
     let ten = Some(Duration::from_secs(10));
-    ureq::Agent::config_builder().timeout_resolve(ten).timeout_connect(ten).timeout_per_read(Some(Duration::from_secs(30))).build().into()
+    let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    ureq::Agent::config_builder().tls_config(tls).timeout_resolve(ten).timeout_connect(ten).timeout_per_read(Some(Duration::from_secs(30))).build().into()
 }
 
 /// Version of `name` when it is exactly a setup file name.
