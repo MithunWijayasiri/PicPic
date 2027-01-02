@@ -24,7 +24,6 @@ for _ in {1..12}; do
   [[ $ci != 0 ]] && break
   sleep 10
 done
-[[ $ci != 0 ]] || { echo "no CI run for $sha: a PR with merge conflicts gets none" >&2; exit 1; }
 while true; do
   running=$(runs 'map(select(.status != "completed")) | length')
   [[ $running == 0 ]] && break
@@ -33,6 +32,7 @@ done
 # A push while waiting cancels the runs: start over with the new commit.
 now=$(head)
 [[ $now == "$pr_head" ]] || exec bash .claude/skills/check-ci/check-ci.sh "$pr"
+[[ $ci != 0 ]] || { echo "no CI run for $sha: a PR with merge conflicts gets none" >&2; exit 1; }
 
 echo "commit $sha"
 echo "branch ${pr_head#* }"
