@@ -14,21 +14,21 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 
 ## Features
 
-- **Modern formats out of the box** — JPEG, PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC, including animations and true color profiles (Display P3, Adobe RGB).
-- **Smooth browsing** — zoom, pan, fullscreen, and fast navigation through your folder.
-- **Quick edits** — crop, rotate, flip, and save as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA (keeps EXIF and color profiles).
-- **Handy tools** — print, copy/paste, recycle bin, file and camera info (with map link), external editor reload, and set as wallpaper.
-- **Windows-friendly** — light and dark themes, **Always on top**, single-window or new-window mode, and **Open with** without changing your defaults.
-- **8 languages** — English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese.
+- **Formats.** JPEG, PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC, including animations and Display P3 and Adobe RGB color profiles.
+- **Browsing.** Zoom, pan, fullscreen, and folder navigation.
+- **Editing.** Crop, rotate, flip, and save as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA. Keeps EXIF data and color profiles.
+- **Tools.** Print, copy and paste, send to the recycle bin, view file and camera info with a map link, reload after edits in another app, and set the wallpaper.
+- **Windows.** Light and dark themes, **Always on top**, single-window or new-window mode, and **Open with** without changing your defaults.
+- **Languages.** English, French, German, Spanish, Italian, Brazilian Portuguese, Russian and Simplified Chinese.
 
 ## Install
 
-You need Windows 10 version 1809 or later, 64-bit (x64).
+You need Windows 10 version 1809 or later, 64-bit x64.
 
 1. Download `PicPic-<version>-setup.exe` from the [releases page](https://github.com/MithunWijayasiri/PicPic/releases).
 2. Run it. If Windows SmartScreen warns you, click **More info**, then **Run anyway**.
 
-The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Your settings are kept, and so is the wallpaper you set, unless you tick **Saved wallpaper** in the uninstaller.
+The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Uninstalling keeps your settings. It also keeps the wallpaper you set unless you tick **Saved wallpaper** in the uninstaller.
 
 <details>
 <summary>Portable zip</summary>
@@ -47,7 +47,7 @@ To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 
 Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, the back and forward mouse buttons, or the arrows that appear at the sides of the picture move through the folder.
 
-While PicPic runs, the next picture you open from Explorer replaces the one in its window, and starting PicPic again brings that window to the front. A picture gets a new window instead when it could cost you something: the first window has unsaved edits, is cropping or saving, or has a dialog open. To always get a new window, set **Settings > Open pictures in** to **A new window**.
+While PicPic runs, the next picture you open from Explorer replaces the one in its window, and starting PicPic again brings that window to the front. A picture opens in a new window instead if the first window has unsaved edits, is cropping or saving, or has a dialog open. To always get a new window, set **Settings > Open pictures in** to **A new window**.
 
 <details>
 <summary>Keyboard shortcuts</summary>
@@ -101,10 +101,10 @@ Report security problems privately, as described in the [security policy](SECURI
 
 PicPic has no telemetry and no account. It goes online only to update itself, and only the installed copy does:
 
-- **Update check:** reads `latest.json` from this repository's [releases](https://github.com/MithunWijayasiri/PicPic/releases) on GitHub. It happens when you press the button in **About**, or at startup if you chose a daily, weekly or monthly check. No schedule is set by default.
-- **Update download:** fetches the new setup only when you ask for it. It runs only if its signature is valid.
+- **Update check.** Reads `latest.json` from this repository's [releases](https://github.com/MithunWijayasiri/PicPic/releases) on GitHub. It runs when you press the button in **About**, or at startup if you chose a daily, weekly or monthly check. No schedule is set by default.
+- **Update download.** Fetches the new setup only when you ask for it, and runs it only if the signature is valid.
 
-As with any download, GitHub sees your IP address. Your images and their data are not sent.
+As with any download, GitHub sees your IP address. PicPic does not send your images or their data.
 
 Links you click open in your browser. **Show on map** opens [openstreetmap.org](https://www.openstreetmap.org/) with the photo's GPS coordinates.
 
@@ -126,7 +126,7 @@ PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer)
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
 - [NSIS](https://nsis.sourceforge.io/): installer
 
-Their licenses are listed in the app under **About > Third-party licenses**, and their texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+**About > Third-party licenses** lists their licenses, and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) has their texts.
 
 ## License
 
