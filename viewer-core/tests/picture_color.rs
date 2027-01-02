@@ -28,7 +28,7 @@ fn save_keeps_the_profile_or_converts() {
     let mut pic = picture::load_path(&p3_png(&dir)).unwrap();
     let shown = pic.current_srgb().get_pixel(0, 0).0;
     let close = |a: [u8; 4], b: [u8; 4]| a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= 4);
-    for ext in [".png", ".tiff", ".bmp", ".tga", ".gif", ".jxl"] {
+    for ext in [".png", ".tiff", ".bmp", ".tga", ".gif"] {
         let out = dir.path().join(format!("out{ext}"));
         pic.save(&out, ext, None).unwrap();
         let back = picture::load_path(&out).unwrap();

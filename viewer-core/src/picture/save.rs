@@ -9,7 +9,7 @@ use image::codecs::tiff::TiffEncoder;
 use image::imageops;
 use image::{Delay, ImageEncoder, ImageFormat, RgbaImage};
 
-use super::{Frame, Picture, encode_jxl, metadata};
+use super::{Frame, Picture, metadata};
 use crate::files::{SAVE_FILE_TYPES, normalize_extension};
 
 /// EXIF must fit one APP1 segment (65533 data bytes, minus the "Exif\0\0" prefix); the encoder writes the length unchecked.
@@ -142,7 +142,6 @@ impl Picture {
         let (w, h) = pixels.dimensions();
         // Formats written without the profile get sRGB pixels.
         match ext {
-            ".jxl" => out.write_all(&encode_jxl(&self.in_srgb(pixels)).map_err(SaveError::Encode)?)?,
             ".jpg" => on_white(pixels).write_with_encoder(self.with_metadata(JpegEncoder::new_with_quality(&mut *out, quality), JPEG_MAX_EXIF, JPEG_MAX_ICC))?,
             ".png" if frames.len() > 1 => self.encode_animated_png(frames, out).map_err(|e| SaveError::Encode(format!("animated PNG: {e}")))?,
             ".png" => pixels.write_with_encoder(self.with_metadata(PngEncoder::new(&mut *out), usize::MAX, usize::MAX))?,

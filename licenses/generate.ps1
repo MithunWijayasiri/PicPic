@@ -68,14 +68,14 @@ foreach ($package in $crates.Values) {
     if ($code) { throw "$($package.name) carries C code ($($code.Name)): add its licenses, then list it in `$nativeCrates" }
 }
 
-# Updating Skia can change the libraries inside it and their versions: section 6 is by hand.
+# Updating Skia can change the libraries inside it and their versions: section 4 is by hand.
 $hand = (Get-Content $notices -Raw) -replace "`r", ''
 $end = $hand.IndexOf("`n$marker`n")
 if ($end -lt 0) { throw "no '$marker' line in $notices" }
 $hand = $hand.Substring(0, $end + $marker.Length + 2)
 $skia = @($crates.Values | Where-Object name -EQ 'skia-bindings').version
 if (-not $hand.Contains("skia-bindings $skia")) {
-    throw "Skia is now skia-bindings $skia`: check section 6 of $notices against its libraries"
+    throw "Skia is now skia-bindings $skia`: check section 4 of $notices against its libraries"
 }
 
 # Where cargo-about only has a license's standard text, the crate's own license files take its place, if it has any:

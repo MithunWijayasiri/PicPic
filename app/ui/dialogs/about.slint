@@ -44,8 +44,6 @@ export component AboutDialog inherits ContentDialog {
         { name: "libde265", description: "HEVC decoding, used for HEIC", license: "LGPL-3.0", url: "https://github.com/strukturag/libde265" },
         { name: "dav1d", description: "AV1 decoding, used for AVIF", license: "BSD-2-Clause", url: "https://code.videolan.org/videolan/dav1d" },
         { name: "aom", description: "AV1 codec, used for AVIF", license: "BSD-2-Clause", url: "https://aomedia.googlesource.com/aom/" },
-        { name: "libjxl", description: "JPEG XL encoding", license: "BSD-3-Clause", url: "https://github.com/libjxl/libjxl" },
-        { name: "Brotli", description: "Compression, used by libjxl", license: "MIT", url: "https://github.com/google/brotli" },
     ];
     changed open => {
         if !self.open {
@@ -62,7 +60,7 @@ export component AboutDialog inherits ContentDialog {
             Image {
                 width: 96px;
                 height: 96px;
-                source: @image-url("../../assets/PicPic.ico");
+                source: @image-url("../../assets/mark.svg");
                 image-fit: contain;
             }
             VerticalLayout {
@@ -78,15 +76,6 @@ export component AboutDialog inherits ContentDialog {
                     text: Tr.t("ABOUT_AUTHOR");
                     color: Theme.text-primary;
                     font-size: 12px;
-                }
-                HorizontalLayout {
-                    padding-top: 4px;
-                    alignment: start;
-                    HyperlinkButton {
-                        font-size: 12px;
-                        text: Tr.t("ABOUT_BASED_ON");
-                        url: "https://github.com/dragonofmercy/image-viewer";
-                    }
                 }
                 HorizontalLayout {
                     padding-top: 12px;

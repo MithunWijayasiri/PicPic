@@ -134,7 +134,7 @@ mod tests {
     fn save_filters_keep_the_order_and_label_each_type() {
         let filters = save_filters(&SAVE_FILE_TYPES, "{0} file");
         let labels: Vec<&str> = filters.iter().map(|(l, _)| l.as_str()).collect();
-        assert_eq!(labels, ["JPG file", "PNG file", "WEBP file", "BMP file", "GIF file", "TIFF file", "TGA file", "JXL file"]);
+        assert_eq!(labels, ["JPG file", "PNG file", "WEBP file", "BMP file", "GIF file", "TIFF file", "TGA file"]);
         assert!(filters.iter().zip(SAVE_FILE_TYPES).all(|((_, t), e)| *t == e));
     }
 

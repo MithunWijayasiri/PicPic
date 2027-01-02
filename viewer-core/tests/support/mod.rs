@@ -11,8 +11,8 @@ pub fn fixture_dir() -> tempfile::TempDir {
     tempfile::tempdir().expect("create temp dir")
 }
 
-/// libheif and libjxl load from the folder of the running exe. Copies `native\*.dll` next to this test executable,
-/// once per process. A test must get here before its first load: the loaders cache a failure.
+/// libheif loads from the folder of the running exe. Copies `native\*.dll` next to this test executable,
+/// once per process. A test must get here before its first load: the loader caches a failure.
 fn copy_native_dlls() {
     static COPIED: Once = Once::new();
     COPIED.call_once(|| {

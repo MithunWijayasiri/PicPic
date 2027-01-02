@@ -12,7 +12,7 @@
 cargo build --release
 ```
 
-The app is `target\release\PicPic.exe`. The build copies the DLLs from `native\` next to it, and they must stay there: the C++ runtime is needed to start the app, libheif to open HEIC, HEIF and AVIF files, and libjxl to save JPEG XL.
+The app is `target\release\PicPic.exe`. The build copies the DLLs from `native\` next to it, and they must stay there: the C++ runtime is needed to start the app, and libheif to open HEIC, HEIF and AVIF files.
 
 To run a debug build with an image:
 
