@@ -16,7 +16,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 
 - **Formats.** JPEG, PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC, including animations and Display P3 and Adobe RGB color profiles.
 - **Browsing.** Zoom, pan, fullscreen, and folder navigation.
-- **Editing.** Crop, rotate, flip, and save as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA. Keeps EXIF data and color profiles.
+- **Editing.** Crop, rotate, flip, and save as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA. Keeps EXIF data and the color profile when saving as JPEG, PNG or WebP.
 - **Tools.** Print, copy and paste, send to the recycle bin, view file and camera info with a map link, reload after edits in another app, and set the wallpaper.
 - **Windows.** Light and dark themes, **Always on top**, single-window or new-window mode, and **Open with** without changing your defaults.
 - **Languages.** English, French, German, Spanish, Italian, Brazilian Portuguese, Russian and Simplified Chinese.
