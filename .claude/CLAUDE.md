@@ -60,4 +60,7 @@ pwsh licenses/generate.ps1   # must leave THIRD-PARTY-NOTICES.txt unchanged
 ## Git
 
 - One change per branch + PR, never straight to `main`.
+- Always open PRs as draft. Finish any work left before marking ready.
+- No local compile: GitHub Actions builds and tests.
+- Asked to watch CI → `check-ci` skill: all checks pass, screenshots and real setup size looked at, then PR marked ready.
 - Conventional Commits for commits and PR titles: single-line subject + optional one-sentence body.
