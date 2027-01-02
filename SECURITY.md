@@ -30,6 +30,6 @@ These are examples of problems to report privately:
 
 An image that only fails to open, or closes the app without any other effect, can go in a normal [issue](https://github.com/MithunWijayasiri/PicPic/issues).
 
-A vulnerability in a bundled library (libheif, libde265, dav1d, aom) should be reported to its own project. Report it here too if an image opened in PicPic can trigger it, so that the library gets updated.
+A vulnerability in a bundled library (libheif, libde265, dav1d) should be reported to its own project. Report it here too if an image opened in PicPic can trigger it, so that the library gets updated.
 
 The SmartScreen warning is expected, because the setup has no Authenticode signature. It is not a vulnerability.
