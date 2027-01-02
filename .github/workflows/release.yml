@@ -195,8 +195,9 @@ jobs:
             exit 1
           fi
           [[ $found == "release not found" ]] || { echo "::error::could not look up the release $TAG: $found"; exit 1; }
+          download=https://github.com/$GH_REPO/releases/download/$TAG
           cat > notes.md <<EOF
-          Download \`PicPic-$VERSION-setup.exe\` and run it, or unzip \`PicPic-$VERSION-portable.zip\` into a folder you will keep. PicPic needs Windows 10 version 1809 or later, 64-bit (x64).
+          Download [\`PicPic-$VERSION-setup.exe\`]($download/PicPic-$VERSION-setup.exe) and run it, or unzip [\`PicPic-$VERSION-portable.zip\`]($download/PicPic-$VERSION-portable.zip) into a folder you will keep. PicPic needs Windows 10 version 1809 or later, 64-bit (x64).
 
           The setup is not code-signed, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**.
 
