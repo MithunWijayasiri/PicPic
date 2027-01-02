@@ -118,7 +118,8 @@ export component TitleBar inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: 18px;
         height: 18px;
-        source: @image-url("../assets/PicPic.ico");
+        // Not the .ico: Slint scales its 256px image down without averaging, which cuts the round corners off.
+        source: @image-url("../assets/mark.svg");
     }
     name := Text {
         x: root.name-x + (root.show-mark ? root.mark-width : 0px);
