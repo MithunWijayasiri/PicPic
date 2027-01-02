@@ -19,6 +19,14 @@ argument-hint: "<PR number>"
    gh workflow run build.yml -R MithunWijayasiri/PicPic --ref <branch>
    ```
 
+   Fork PR → its branch is not in this repo, the command fails. Leave the PR a draft and ask the user to review the diff and push the commit to a branch here. Never push it yourself: Build would run the contributor's code with this repo's token.
+
 4. Look at the screenshots of what the PR changed, dark and light, in `target/ci/<PR number>/`. Not all 28: each one costs tokens. Names: `<theme>-<n>-<state>.png`, such as `dark-8-about.png`.
 5. Compare the setup size with main's. Growth the PR does not explain → report it, leave the PR a draft.
-6. All good and no work left → `gh pr ready <PR number> -R MithunWijayasiri/PicPic`. Report the sizes and what the screenshots do not show.
+6. All good and no work left → mark ready, only if the PR's head is still the `commit` step 1 printed. Exit 1 without output → someone pushed since: repeat from step 1.
+
+   ```bash
+   [[ $(gh pr view <PR number> -R MithunWijayasiri/PicPic --json headRefOid --jq .headRefOid) == <commit> ]] && gh pr ready <PR number> -R MithunWijayasiri/PicPic
+   ```
+
+   Report the sizes and what the screenshots do not show.
