@@ -1,42 +1,34 @@
-# PicPic
+<p align="center">
+  <img src=".github/icon.png" width="64" height="64" alt="PicPic icon">
+</p>
 
-<p align="center"><img src=".github/banner.png" alt="PicPic, an image viewer for Windows" /></p>
+<h1 align="center">PicPic</h1>
 
 <p align="center">
-  <a href="https://github.com/MithunWijayasiri/PicPic/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MithunWijayasiri/PicPic"></a>
-  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white">
+  Image viewer for Windows
 </p>
+
+<p align="center"><img src=".github/preview.webp" alt="PicPic dark theme showing a coastal sunset photo with the file info pane open" width="880" /></p>
 
 PicPic is an image viewer for Windows that opens a picture and lets you move through its folder. It can also crop, rotate, flip, convert and print.
 
 ## Features
 
-- Opens JPEG (including `.jfif`), PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC files, with no codecs to install.
-- Steps through the images of a folder in natural order, loading the next one in advance.
-- Zooms from 10% to 1000%, fits to the window or shows the actual size, pans by dragging and goes fullscreen.
-- Plays animated GIF, WebP and PNG, and lets you pick each size stored in an ICO file.
-- Crops (free, original proportions, 1:1, 16:9, 16:10 or 4:3), rotates and flips.
-- Saves as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA, with a quality setting for JPEG and WebP. GIF, WebP and PNG keep their animation.
-- Shows photos with a color profile, such as Display P3 or Adobe RGB, in their true colors.
-- Keeps EXIF data and the color profile when saving as JPEG, PNG or WebP.
-- Copies and pastes through the clipboard, and opens a file you drop on the window.
-- Prints, moves files to the recycle bin, and shows file and camera details, with the photo's location on a map.
-- Sends the image to an external editor (Paint by default) and reloads it when you switch back after saving.
-- Opens the next picture in the window you already have, or in a new one if you prefer.
-- Stays above other windows when you turn on **Always on top**.
-- Sets the picture as shown, edits included, as your desktop wallpaper: fit, centered or tiled.
-- Has light and dark themes and an optional checkerboard behind transparent images.
-- Speaks English, French, German, Spanish, Italian, Portuguese (Brazil), Russian and Simplified Chinese.
-- Adds itself to the Windows **Open with** menu without changing your default apps.
+- **Formats.** JPEG, PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC, including animations and Display P3 and Adobe RGB color profiles.
+- **Browsing.** Zoom, pan, fullscreen, and folder navigation.
+- **Editing.** Crop, rotate, flip, and save as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA. Keeps EXIF data and the color profile when saving as JPEG, PNG or WebP.
+- **Tools.** Print, copy and paste, send to the recycle bin, view file and camera info with a map link, reload after edits in another app, and set the wallpaper.
+- **Windows.** Light and dark themes, **Always on top**, single-window or new-window mode, and **Open with** without changing your defaults.
+- **Languages.** English, French, German, Spanish, Italian, Brazilian Portuguese, Russian and Simplified Chinese.
 
 ## Install
 
-You need Windows 10 version 1809 or later, 64-bit (x64).
+You need Windows 10 version 1809 or later, 64-bit x64.
 
 1. Download `PicPic-<version>-setup.exe` from the [releases page](https://github.com/MithunWijayasiri/PicPic/releases).
 2. Run it. If Windows SmartScreen warns you, click **More info**, then **Run anyway**.
 
-The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Your settings are kept, and so is the wallpaper you set, unless you tick **Saved wallpaper** in the uninstaller.
+The setup installs PicPic for your user in `%LOCALAPPDATA%\Programs\PicPic` and adds a Start menu shortcut. To remove it, open **Settings > Apps > Installed apps** and uninstall PicPic. Uninstalling keeps your settings. It also keeps the wallpaper you set unless you tick **Saved wallpaper** in the uninstaller.
 
 <details>
 <summary>Portable zip</summary>
@@ -55,29 +47,25 @@ To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 
 Open an image with `Ctrl+O`, drop a file on the window, or right-click a file in Explorer and choose **Open with > PicPic**. Scroll to zoom. The arrow keys, the back and forward mouse buttons, or the arrows that appear at the sides of the picture move through the folder.
 
-While PicPic runs, the next picture you open from Explorer replaces the one in its window, and starting PicPic again brings that window to the front. A picture gets a new window instead when it could cost you something: the first window has unsaved edits, is cropping or saving, or has a dialog open. To always get a new window, set **Settings > Open pictures in** to **A new window**.
+While PicPic runs, the next picture you open from Explorer replaces the one in its window, and starting PicPic again brings that window to the front. A picture opens in a new window instead if the first window has unsaved edits, is cropping or saving, or has a dialog open. To always get a new window, set **Settings > Open pictures in** to **A new window**.
 
-| Action | Shortcut |
-| --- | --- |
-| Open | `Ctrl+O` |
-| Previous / next image | `←` `↓` / `→` `↑` |
-| First / last image | `Home` / `End` |
-| Zoom in / out | `+` / `-` |
-| Zoom to fit / actual size | `Ctrl+0` / `Ctrl+1` |
-| Fullscreen | `F11` |
-| Always on top | `Ctrl+T` |
-| Crop | `Alt+C` |
-| Rotate left / right | `Alt+←` / `Alt+→` |
-| Flip horizontally / vertically | `Alt+H` / `Alt+V` |
-| Copy / paste | `Ctrl+C` / `Ctrl+V` |
-| Save / save as | `Ctrl+S` / `Ctrl+Shift+S` |
-| Edit in external editor | `Ctrl+E` |
-| File info | `Ctrl+I` |
-| Print | `Ctrl+P` |
-| Move to recycle bin | `Delete` |
-| Settings | `F10` |
-| About | `Ctrl+F1` |
-| Quit | `Ctrl+Q` |
+<details>
+<summary>Keyboard shortcuts</summary>
+
+| Action | Shortcut | Action | Shortcut |
+| --- | --- | --- | --- |
+| Open | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Save / Save as | <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> |
+| Previous / next | <kbd>←</kbd> <kbd>↓</kbd> / <kbd>→</kbd> <kbd>↑</kbd> | Copy / paste | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| First / last | <kbd>Home</kbd> / <kbd>End</kbd> | Edit externally | <kbd>Ctrl</kbd>+<kbd>E</kbd> |
+| Zoom in / out | <kbd>+</kbd> / <kbd>-</kbd> | File info | <kbd>Ctrl</kbd>+<kbd>I</kbd> |
+| Fit / actual size | <kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>Ctrl</kbd>+<kbd>1</kbd> | Print | <kbd>Ctrl</kbd>+<kbd>P</kbd> |
+| Fullscreen | <kbd>F11</kbd> | Delete | <kbd>Delete</kbd> |
+| Always on top | <kbd>Ctrl</kbd>+<kbd>T</kbd> | Settings | <kbd>F10</kbd> |
+| Crop | <kbd>Alt</kbd>+<kbd>C</kbd> | About | <kbd>Ctrl</kbd>+<kbd>F1</kbd> |
+| Rotate left / right | <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd> | Quit | <kbd>Ctrl</kbd>+<kbd>Q</kbd> |
+| Flip horizontally / vertically | <kbd>Alt</kbd>+<kbd>H</kbd> / <kbd>Alt</kbd>+<kbd>V</kbd> | | |
+
+</details>
 
 ## Troubleshooting
 
@@ -113,10 +101,10 @@ Report security problems privately, as described in the [security policy](SECURI
 
 PicPic has no telemetry and no account. It goes online only to update itself, and only the installed copy does:
 
-- **Update check:** reads `latest.json` from this repository's [releases](https://github.com/MithunWijayasiri/PicPic/releases) on GitHub. It happens when you press the button in **About**, or at startup if you chose a daily, weekly or monthly check. No schedule is set by default.
-- **Update download:** fetches the new setup only when you ask for it. It runs only if its signature is valid.
+- **Update check.** Reads `latest.json` from this repository's [releases](https://github.com/MithunWijayasiri/PicPic/releases) on GitHub. It runs when you press the button in **About**, or at startup if you chose a daily, weekly or monthly check. No schedule is set by default.
+- **Update download.** Fetches the new setup only when you ask for it, and runs it only if the signature is valid.
 
-As with any download, GitHub sees your IP address. Your images and their data are not sent.
+As with any download, GitHub sees your IP address. PicPic does not send your images or their data.
 
 Links you click open in your browser. **Show on map** opens [openstreetmap.org](https://www.openstreetmap.org/) with the photo's GPS coordinates.
 
@@ -138,7 +126,7 @@ PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer)
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
 - [NSIS](https://nsis.sourceforge.io/): installer
 
-Their licenses are listed in the app under **About > Third-party licenses**, and their texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+**About > Third-party licenses** lists their licenses, and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) has their texts.
 
 ## License
 
