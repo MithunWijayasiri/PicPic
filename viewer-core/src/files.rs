@@ -3,7 +3,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 
 pub const SUPPORTED_FILE_TYPES: [&str; 16] = [".jpg", ".jpeg", ".jfif", ".bmp", ".png", ".gif", ".tif", ".tiff", ".tga", ".ico", ".webp", ".svg", ".jxl", ".avif", ".heic", ".heif"];
-pub const SAVE_FILE_TYPES: [&str; 8] = [".jpg", ".png", ".webp", ".bmp", ".gif", ".tiff", ".tga", ".jxl"];
+pub const SAVE_FILE_TYPES: [&str; 7] = [".jpg", ".png", ".webp", ".bmp", ".gif", ".tiff", ".tga"];
 
 /// Lower-case extension with its leading dot, or None when the path has none.
 pub fn extension_of(path: &Path) -> Option<String> {

@@ -610,7 +610,7 @@ mod tests {
         let settings = Settings::at(r"SOFTWARE\Mithun Wijayasiri\PicPic Tests\app-quality-missing");
         assert_eq!(quality_for(".jpg", &settings), Some(settings.jpeg_quality()));
         assert_eq!(quality_for(".webp", &settings), Some(settings.webp_quality()));
-        for ext in [".png", ".bmp", ".gif", ".tiff", ".tga", ".jxl"] {
+        for ext in [".png", ".bmp", ".gif", ".tiff", ".tga"] {
             assert_eq!(quality_for(ext, &settings), None, "{ext}");
         }
     }
@@ -625,6 +625,7 @@ mod tests {
         assert_eq!(save_route(false, true, Some(&dir.join("pages.tiff"))), Route::Nothing);
         assert_eq!(save_route(true, false, Some(&dir.join("a.svg"))), Route::SaveAs);
         assert_eq!(save_route(true, false, Some(&dir.join("a.ico"))), Route::SaveAs);
+        assert_eq!(save_route(true, false, Some(&dir.join("a.jxl"))), Route::SaveAs);
         assert_eq!(save_route(true, false, Some(&dir.join("noext"))), Route::SaveAs);
         assert_eq!(save_route(true, false, Some(&dir.join("photo.JPEG"))), Route::Direct(".jpg".into()));
         assert_eq!(save_route(true, false, Some(&dir.join("photo.JFIF"))), Route::Direct(".jpg".into()));

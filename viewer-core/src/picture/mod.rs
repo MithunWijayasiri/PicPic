@@ -21,8 +21,6 @@ mod svg;
 pub use color::ToSrgb;
 #[doc(hidden)]
 pub use heif::{encode_av1_heif, encode_av1_heif_with_metadata};
-#[doc(hidden)]
-pub use jxl::encode_jxl;
 pub use save::{Flip, Rotate, SaveError};
 pub use shooting::Shooting;
 pub use svg::VectorSource;

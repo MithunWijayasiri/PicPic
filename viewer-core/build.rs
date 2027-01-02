@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-/// Copies `native\*.dll` next to the binaries (profile dir), where the libheif and libjxl loaders look for them.
+/// Copies `native\*.dll` next to the binaries (profile dir), where the libheif loader looks for them.
 /// Test executables are elsewhere: tests copy their own (`tests/support`).
 fn main() {
     let native = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("..").join("native");

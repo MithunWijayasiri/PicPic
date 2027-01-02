@@ -16,7 +16,7 @@ PicPic is an image viewer for Windows that opens a picture and lets you move thr
 - Zooms from 10% to 1000%, fits to the window or shows the actual size, pans by dragging and goes fullscreen.
 - Plays animated GIF, WebP and PNG, and lets you pick each size stored in an ICO file.
 - Crops (free, original proportions, 1:1, 16:9, 16:10 or 4:3), rotates and flips.
-- Saves as JPEG, PNG, WebP, BMP, GIF, TIFF, TGA or JPEG XL, with a quality setting for JPEG and WebP. GIF, WebP and PNG keep their animation.
+- Saves as JPEG, PNG, WebP, BMP, GIF, TIFF or TGA, with a quality setting for JPEG and WebP. GIF, WebP and PNG keep their animation.
 - Shows photos with a color profile, such as Display P3 or Adobe RGB, in their true colors.
 - Keeps EXIF data and the color profile when saving as JPEG, PNG or WebP.
 - Copies and pastes through the clipboard, and opens a file you drop on the window.
@@ -135,7 +135,6 @@ PicPic is based on [Image Viewer](https://github.com/dragonofmercy/image-viewer)
 - [jxl-oxide](https://github.com/tirr-c/jxl-oxide): JPEG XL decoding
 - [resvg](https://github.com/linebender/resvg): SVG rendering
 - [libheif](https://github.com/strukturag/libheif) with [libde265](https://github.com/strukturag/libde265), [dav1d](https://code.videolan.org/videolan/dav1d) and [aom](https://aomedia.googlesource.com/aom/): HEIC, HEIF and AVIF
-- [libjxl](https://github.com/libjxl/libjxl) with [Brotli](https://github.com/google/brotli): JPEG XL encoding
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons): icons
 - [NSIS](https://nsis.sourceforge.io/): installer
 
