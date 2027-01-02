@@ -128,7 +128,9 @@ jobs:
             -DWITH_EXAMPLES=OFF ^
             -DBUILD_TESTING=OFF ^
             -DWITH_GDK_PIXBUF=OFF ^
-            -DWITH_UNCOMPRESSED_CODEC=OFF || exit /b 1
+            -DWITH_OpenH264_DECODER=OFF ^
+            -DWITH_UNCOMPRESSED_CODEC=OFF ^
+            -DCMAKE_DISABLE_FIND_PACKAGE_Doxygen=TRUE || exit /b 1
           cmake --build "%RUNNER_TEMP%\build-heif" --parallel || exit /b 1
           cmake --install "%RUNNER_TEMP%\build-heif" || exit /b 1
 
@@ -137,6 +139,9 @@ jobs:
           dumpbin /dependents "%PFX%\heif\bin\heif.dll"
           echo === dumpbin /exports ===
           dumpbin /exports "%PFX%\heif\bin\heif.dll" > "%RUNNER_TEMP%\exports.txt"
+          echo === dumpbin /exports native\msvcp140.dll ===
+          dumpbin /exports "native\msvcp140.dll" > "%RUNNER_TEMP%\msvcp_exports.txt"
+          dumpbin /imports "%PFX%\heif\bin\heif.dll" > "%RUNNER_TEMP%\imports.txt"
 
       - name: Measure sizes and inspect codecs
         shell: pwsh
@@ -181,10 +186,39 @@ jobs:
 
           Copy-Item $newPath "$env:RUNNER_TEMP\libheif.dll"
           $script = @'
-          import ctypes, os
-          def inspect(label, path):
+          import ctypes, gzip, lzma, os, re, time
+
+          def sizes(label, path):
+              data = open(path, 'rb').read()
+              gz = len(gzip.compress(data, compresslevel=9))
+              xz = len(lzma.compress(data, format=lzma.FORMAT_ALONE, preset=6))
+              print(f'{label}: raw={len(data)} B ({len(data)/1048576:.2f} MiB)  gzip={gz} B ({gz/1048576:.2f} MiB)  lzma={xz} B ({xz/1048576:.2f} MiB)')
+              return len(data), gz, xz
+
+          old_path = os.path.abspath(r'native\libheif.dll')
+          new_path = os.path.abspath(os.path.join(os.environ['RUNNER_TEMP'], 'libheif.dll'))
+          o = sizes('Old (NuGet 1.20.2 + libaom)', old_path)
+          n = sizes('New (1.23.7 decode-only)   ', new_path)
+          print(f'Diff: raw={n[0]-o[0]} B ({(n[0]-o[0])*100/o[0]:.1f}%)  gzip={n[1]-o[1]} B ({(n[1]-o[1])*100/o[1]:.1f}%)  lzma={n[2]-o[2]} B ({(n[2]-o[2])*100/o[2]:.1f}%)')
+
+          # Check every MSVCP140 import exists in bundled native\msvcp140.dll (14.44).
+          msvcp_exp = open(os.path.join(os.environ['RUNNER_TEMP'], 'msvcp_exports.txt')).read()
+          imp_txt = open(os.path.join(os.environ['RUNNER_TEMP'], 'imports.txt')).read()
+          m = re.search(r'MSVCP140\.dll(.*?)(?:\n\n|\Z)', imp_txt, re.S | re.I)
+          if m:
+              syms = re.findall(r'^\s+[0-9A-Fa-f]+\s+(\S+)\s*$', m.group(1), re.M)
+              missing = [s for s in syms if s not in msvcp_exp]
+              print(f'MSVCP140 imports checked: {len(syms)}, missing from bundled 14.44: {missing}')
+
+          class HeifError(ctypes.Structure):
+              _fields_ = [('code', ctypes.c_int), ('subcode', ctypes.c_int), ('message', ctypes.c_char_p)]
+
+          def load_lib(path):
               lib = ctypes.CDLL(path)
-              lib.heif_init(None)
+              lib.heif_init.argtypes = [ctypes.c_void_p]
+              lib.heif_init.restype = HeifError
+              lib.heif_deinit.argtypes = []
+              lib.heif_deinit.restype = None
               lib.heif_get_version.restype = ctypes.c_char_p
               lib.heif_decoder_descriptor_get_id_name.restype = ctypes.c_char_p
               lib.heif_decoder_descriptor_get_id_name.argtypes = [ctypes.c_void_p]
@@ -194,18 +228,133 @@ jobs:
               lib.heif_encoder_descriptor_get_id_name.argtypes = [ctypes.c_void_p]
               lib.heif_encoder_descriptor_get_name.restype = ctypes.c_char_p
               lib.heif_encoder_descriptor_get_name.argtypes = [ctypes.c_void_p]
+              lib.heif_context_alloc.restype = ctypes.c_void_p
+              lib.heif_context_free.argtypes = [ctypes.c_void_p]
+              lib.heif_context_read_from_memory_without_copy.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]
+              lib.heif_context_read_from_memory_without_copy.restype = HeifError
+              lib.heif_context_get_primary_image_handle.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_context_get_primary_image_handle.restype = HeifError
+              lib.heif_image_handle_release.argtypes = [ctypes.c_void_p]
+              lib.heif_decode_image.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+              lib.heif_decode_image.restype = HeifError
+              lib.heif_image_get_width.argtypes = [ctypes.c_void_p, ctypes.c_int]
+              lib.heif_image_get_height.argtypes = [ctypes.c_void_p, ctypes.c_int]
+              lib.heif_image_get_plane_readonly2.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t)]
+              lib.heif_image_get_plane_readonly2.restype = ctypes.c_void_p
+              lib.heif_image_release.argtypes = [ctypes.c_void_p]
+              lib.heif_image_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_image_create.restype = HeifError
+              lib.heif_image_add_plane.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+              lib.heif_image_add_plane.restype = HeifError
+              lib.heif_image_get_plane2.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t)]
+              lib.heif_image_get_plane2.restype = ctypes.c_void_p
+              lib.heif_context_get_encoder_for_format.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_context_get_encoder_for_format.restype = HeifError
+              lib.heif_encoder_set_lossy_quality.argtypes = [ctypes.c_void_p, ctypes.c_int]
+              lib.heif_encoder_set_lossy_quality.restype = HeifError
+              lib.heif_encoder_release.argtypes = [ctypes.c_void_p]
+              lib.heif_context_encode_image.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+              lib.heif_context_encode_image.restype = HeifError
+              lib.heif_context_write_to_file.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+              lib.heif_context_write_to_file.restype = HeifError
+              err = lib.heif_init(None)
+              assert err.code == 0, err.message
+              return lib
+
+          def check(err):
+              if err.code != 0:
+                  raise RuntimeError(f'heif error {err.code}.{err.subcode}: {err.message}')
+
+          def inspect(label, lib):
               print(f'=== {label}: libheif {lib.heif_get_version().decode()} ===')
               buf = (ctypes.c_void_p * 32)()
               for name, fmt in [('HEVC', 1), ('AV1', 4)]:
-                  n = lib.heif_get_decoder_descriptors(fmt, buf, 32)
-                  print(f'  decoders[{name}]:', [(lib.heif_decoder_descriptor_get_id_name(buf[i]).decode(), lib.heif_decoder_descriptor_get_name(buf[i]).decode()) for i in range(n)])
+                  cnt = lib.heif_get_decoder_descriptors(fmt, buf, 32)
+                  print(f'  decoders[{name}]:', [(lib.heif_decoder_descriptor_get_id_name(buf[i]).decode(), lib.heif_decoder_descriptor_get_name(buf[i]).decode()) for i in range(cnt)])
               ebuf = (ctypes.c_void_p * 32)()
               for name, fmt in [('HEVC', 1), ('AV1', 4)]:
-                  n = lib.heif_get_encoder_descriptors(fmt, None, ebuf, 32)
-                  print(f'  encoders[{name}]:', [(lib.heif_encoder_descriptor_get_id_name(ebuf[i]).decode(), lib.heif_encoder_descriptor_get_name(ebuf[i]).decode()) for i in range(n)])
-              lib.heif_deinit()
-          inspect('old', os.path.abspath(r'native\libheif.dll'))
-          inspect('new', os.path.abspath(os.path.join(os.environ['RUNNER_TEMP'], 'libheif.dll')))
+                  cnt = lib.heif_get_encoder_descriptors(fmt, None, ebuf, 32)
+                  print(f'  encoders[{name}]:', [(lib.heif_encoder_descriptor_get_id_name(ebuf[i]).decode(), lib.heif_encoder_descriptor_get_name(ebuf[i]).decode()) for i in range(cnt)])
+
+          def encode_avif(lib, path, w, h, alpha=False):
+              ctx = lib.heif_context_alloc()
+              img = ctypes.c_void_p()
+              chroma = 11 if alpha else 10
+              bpp = 4 if alpha else 3
+              check(lib.heif_image_create(w, h, 1, chroma, ctypes.byref(img)))
+              check(lib.heif_image_add_plane(img, 10, w, h, 8))
+              stride = ctypes.c_size_t()
+              ptr = lib.heif_image_get_plane2(img, 10, ctypes.byref(stride))
+              row = bytearray(w * bpp)
+              for y in range(h):
+                  for x in range(w):
+                      off = x * bpp
+                      row[off] = (x * 7 + y * 3) & 255
+                      row[off + 1] = (y * 5) & 255
+                      row[off + 2] = (x * 3) & 255
+                      if alpha:
+                          row[off + 3] = 0 if x < w // 2 else 255
+                  ctypes.memmove(ptr + y * stride.value, bytes(row), len(row))
+              enc = ctypes.c_void_p()
+              check(lib.heif_context_get_encoder_for_format(ctx, 4, ctypes.byref(enc)))
+              check(lib.heif_encoder_set_lossy_quality(enc, 85))
+              handle = ctypes.c_void_p()
+              check(lib.heif_context_encode_image(ctx, img, enc, None, ctypes.byref(handle)))
+              check(lib.heif_context_write_to_file(ctx, path.encode('ascii')))
+              lib.heif_image_handle_release(handle)
+              lib.heif_encoder_release(enc)
+              lib.heif_image_release(img)
+              lib.heif_context_free(ctx)
+
+          def decode_avif(lib, data, alpha=False):
+              ctx = lib.heif_context_alloc()
+              check(lib.heif_context_read_from_memory_without_copy(ctx, data, len(data), None))
+              handle = ctypes.c_void_p()
+              check(lib.heif_context_get_primary_image_handle(ctx, ctypes.byref(handle)))
+              img = ctypes.c_void_p()
+              chroma = 11 if alpha else 10
+              bpp = 4 if alpha else 3
+              check(lib.heif_decode_image(handle, ctypes.byref(img), 1, chroma, None))
+              w = lib.heif_image_get_width(img, 10)
+              h = lib.heif_image_get_height(img, 10)
+              stride = ctypes.c_size_t()
+              ptr = lib.heif_image_get_plane_readonly2(img, 10, ctypes.byref(stride))
+              out = bytearray()
+              for y in range(h):
+                  out.extend(ctypes.string_at(ptr + y * stride.value, w * bpp))
+              lib.heif_image_release(img)
+              lib.heif_image_handle_release(handle)
+              lib.heif_context_free(ctx)
+              return w, h, bytes(out)
+
+          old = load_lib(old_path)
+          new = load_lib(new_path)
+          inspect('old', old)
+          inspect('new', new)
+
+          sample_rgb = os.path.join(os.environ['RUNNER_TEMP'], 'sample_rgb.avif')
+          sample_rgba = os.path.join(os.environ['RUNNER_TEMP'], 'sample_rgba.avif')
+          encode_avif(old, sample_rgb, 1024, 768, alpha=False)
+          encode_avif(old, sample_rgba, 512, 384, alpha=True)
+          for label, p, alpha in [('1024x768 RGB AVIF', sample_rgb, False), ('512x384 RGBA AVIF', sample_rgba, True)]:
+              data = open(p, 'rb').read()
+              t0 = time.perf_counter()
+              for _ in range(5):
+                  ow, oh, ob = decode_avif(old, data, alpha)
+              t_old = (time.perf_counter() - t0) / 5 * 1000
+              t0 = time.perf_counter()
+              for _ in range(5):
+                  nw, nh, nb = decode_avif(new, data, alpha)
+              t_new = (time.perf_counter() - t0) / 5 * 1000
+              exact = (ow, oh, ob) == (nw, nh, nb)
+              print(f'{label}: size={len(data)} B  old={t_old:.1f} ms  new={t_new:.1f} ms  exact_match={exact}')
+              if not exact:
+                  diffs = sum(1 for a, b in zip(ob, nb) if a != b)
+                  maxd = max(abs(a - b) for a, b in zip(ob, nb))
+                  print(f'  diff bytes={diffs}/{len(ob)}, max_delta={maxd}')
+
+          old.heif_deinit()
+          new.heif_deinit()
           '@
           python -c $script
 
