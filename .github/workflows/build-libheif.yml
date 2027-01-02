@@ -4,9 +4,6 @@ name: Build libheif.dll
 # Manual trigger only so normal PRs and Build runs stay fast; commit the artifact to native/libheif.dll.
 on:
   workflow_dispatch:
-  push:
-    branches: [chore/investigate-libheif-decode-only]
-    paths: [.github/workflows/build-libheif.yml]
 
 permissions:
   contents: read
@@ -149,11 +146,11 @@ jobs:
           dir "%VSDIR%\VC\Redist\MSVC" /b
           dir "%VSDIR%\VC\Tools\MSVC" /b
 
-      - name: Verify exports, VC++ runtime compatibility, and generate fixtures
+      - name: Verify exports, VC++ runtime compatibility, and codecs
         shell: pwsh
         run: |
           $script = @'
-          import ctypes, hashlib, os, re, struct
+          import ctypes, hashlib, os, re
 
           rt = os.environ['RUNNER_TEMP']
           dll_path = os.path.join(rt, 'libheif.dll')
@@ -178,11 +175,12 @@ jobs:
           for name in ('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'):
               exp_txt = open(os.path.join(rt, f'exp_{name[:-4]}.txt')).read()
               exp = set(re.findall(r'^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)', exp_txt, re.M))
-              # Also handle forwarded exports (no RVA column).
               exp.update(re.findall(r'^\s+\d+\s+[0-9A-Fa-f]+\s+(\S+)\s+\(forwarded to', exp_txt, re.M))
               needed = imports.get(name, [])
               missing = [s for s in needed if s not in exp]
               print(f'ABI check {name}: {len(needed)} imports checked, {len(exp)} exports, missing={missing}')
+              if not needed or missing:
+                  raise SystemExit(f'ABI check failed for {name}: missing={missing}')
 
           # Check every symbol loaded by viewer-core/src/picture/heif.rs.
           heif_exp = open(os.path.join(rt, 'exports.txt')).read()
@@ -202,119 +200,30 @@ jobs:
           class HeifError(ctypes.Structure):
               _fields_ = [('code', ctypes.c_int), ('subcode', ctypes.c_int), ('message', ctypes.c_char_p)]
 
-          def bind(path):
-              lib = ctypes.CDLL(path)
-              lib.heif_init.argtypes = [ctypes.c_void_p]
-              lib.heif_init.restype = HeifError
-              lib.heif_deinit.argtypes = []
-              lib.heif_get_version.restype = ctypes.c_char_p
-              lib.heif_decoder_descriptor_get_id_name.restype = ctypes.c_char_p
-              lib.heif_decoder_descriptor_get_id_name.argtypes = [ctypes.c_void_p]
-              lib.heif_decoder_descriptor_get_name.restype = ctypes.c_char_p
-              lib.heif_decoder_descriptor_get_name.argtypes = [ctypes.c_void_p]
-              lib.heif_context_alloc.restype = ctypes.c_void_p
-              lib.heif_context_free.argtypes = [ctypes.c_void_p]
-              lib.heif_image_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
-              lib.heif_image_create.restype = HeifError
-              lib.heif_image_add_plane.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
-              lib.heif_image_add_plane.restype = HeifError
-              lib.heif_image_get_plane2.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t)]
-              lib.heif_image_get_plane2.restype = ctypes.c_void_p
-              lib.heif_image_release.argtypes = [ctypes.c_void_p]
-              lib.heif_image_handle_release.argtypes = [ctypes.c_void_p]
-              lib.heif_context_get_encoder_for_format.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
-              lib.heif_context_get_encoder_for_format.restype = HeifError
-              lib.heif_encoder_set_lossy_quality.argtypes = [ctypes.c_void_p, ctypes.c_int]
-              lib.heif_encoder_set_lossy_quality.restype = HeifError
-              lib.heif_encoder_release.argtypes = [ctypes.c_void_p]
-              lib.heif_context_encode_image.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
-              lib.heif_context_encode_image.restype = HeifError
-              lib.heif_context_add_exif_metadata.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
-              lib.heif_context_add_exif_metadata.restype = HeifError
-              lib.heif_image_set_raw_color_profile.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t]
-              lib.heif_image_set_raw_color_profile.restype = HeifError
-              lib.heif_context_write_to_file.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-              lib.heif_context_write_to_file.restype = HeifError
-              assert lib.heif_init(None).code == 0
-              return lib
-
-          def check(err):
-              if err.code != 0:
-                  raise RuntimeError(f'heif error {err.code}.{err.subcode}: {err.message}')
-
-          new = bind(dll_path)
-          print(f'Loaded libheif {new.heif_get_version().decode()}')
+          lib = ctypes.CDLL(dll_path)
+          lib.heif_init.argtypes = [ctypes.c_void_p]
+          lib.heif_init.restype = HeifError
+          lib.heif_deinit.argtypes = []
+          lib.heif_get_version.restype = ctypes.c_char_p
+          lib.heif_decoder_descriptor_get_id_name.restype = ctypes.c_char_p
+          lib.heif_decoder_descriptor_get_id_name.argtypes = [ctypes.c_void_p]
+          lib.heif_decoder_descriptor_get_name.restype = ctypes.c_char_p
+          lib.heif_decoder_descriptor_get_name.argtypes = [ctypes.c_void_p]
+          assert lib.heif_init(None).code == 0
+          print(f'Loaded libheif {lib.heif_get_version().decode()}')
           buf = (ctypes.c_void_p * 32)()
           for name, fmt in [('HEVC', 1), ('AV1', 4)]:
-              cnt = new.heif_get_decoder_descriptors(fmt, buf, 32)
-              print(f'  decoders[{name}]:', [(new.heif_decoder_descriptor_get_id_name(buf[i]).decode(), new.heif_decoder_descriptor_get_name(buf[i]).decode()) for i in range(cnt)])
+              cnt = lib.heif_get_decoder_descriptors(fmt, buf, 32)
+              print(f'  decoders[{name}]:', [(lib.heif_decoder_descriptor_get_id_name(buf[i]).decode(), lib.heif_decoder_descriptor_get_name(buf[i]).decode()) for i in range(cnt)])
               if cnt == 0:
                   raise SystemExit(f'no decoder for {name}')
           ebuf = (ctypes.c_void_p * 32)()
           for name, fmt in [('HEVC', 1), ('AV1', 4)]:
-              cnt = new.heif_get_encoder_descriptors(fmt, None, ebuf, 32)
+              cnt = lib.heif_get_encoder_descriptors(fmt, None, ebuf, 32)
               print(f'  encoders[{name}]:', cnt)
               if cnt != 0:
                   raise SystemExit(f'unexpected encoder for {name}')
-          new.heif_deinit()
-
-          # Generate the three tiny fixtures for viewer-core/tests/picture_heif.rs while native/libheif.dll still has libaom.
-          old = bind(os.path.abspath(r'native\libheif.dll'))
-          ebuf = (ctypes.c_void_p * 32)()
-          if old.heif_get_encoder_descriptors(4, None, ebuf, 32) > 0:
-              fx = os.path.join(rt, 'fixtures')
-              os.makedirs(fx, exist_ok=True)
-              def write_avif(name, pixels, w, h, alpha, exif=None, icc=None):
-                  ctx = old.heif_context_alloc()
-                  img = ctypes.c_void_p()
-                  chroma = 11 if alpha else 10
-                  bpp = 4 if alpha else 3
-                  check(old.heif_image_create(w, h, 1, chroma, ctypes.byref(img)))
-                  check(old.heif_image_add_plane(img, 10, w, h, 8))
-                  if icc:
-                      check(old.heif_image_set_raw_color_profile(img, b'prof', icc, len(icc)))
-                  stride = ctypes.c_size_t()
-                  ptr = old.heif_image_get_plane2(img, 10, ctypes.byref(stride))
-                  for y in range(h):
-                      row = bytearray()
-                      for x in range(w):
-                          row.extend(pixels(x, y)[:bpp])
-                      ctypes.memmove(ptr + y * stride.value, bytes(row), len(row))
-                  enc = ctypes.c_void_p()
-                  check(old.heif_context_get_encoder_for_format(ctx, 4, ctypes.byref(enc)))
-                  check(old.heif_encoder_set_lossy_quality(enc, 90))
-                  handle = ctypes.c_void_p()
-                  check(old.heif_context_encode_image(ctx, img, enc, None, ctypes.byref(handle)))
-                  if exif:
-                      check(old.heif_context_add_exif_metadata(ctx, handle, exif, len(exif)))
-                  out = os.path.join(fx, name)
-                  check(old.heif_context_write_to_file(ctx, out.encode('ascii')))
-                  old.heif_image_handle_release(handle)
-                  old.heif_encoder_release(enc)
-                  old.heif_image_release(img)
-                  old.heif_context_free(ctx)
-                  print(f'fixture {name}: {os.path.getsize(out)} B')
-
-              # Matches sample_image(32, 16) in viewer-core/tests/support/mod.rs.
-              sample_px = lambda x, y: bytes([(x * 10 + 1) & 255, (y * 10 + 2) & 255, 30, 255])
-              alpha_px = lambda x, y: bytes([0, 0, 0, 0]) if x < 16 else bytes([200, 40, 40, 255])
-              # Matches exif_block("TestCam", 6) and fake_icc() in viewer-core/tests/support/mod.rs.
-              make = b'TestCam\0'
-              exif = b'II*\0\x08\0\0\0' + struct.pack('<H', 2)
-              exif += struct.pack('<HHII', 0x010F, 2, len(make), 38)
-              exif += struct.pack('<HHIHH', 0x0112, 3, 1, 6, 0)
-              exif += struct.pack('<I', 0) + make
-              icc = bytearray(160)
-              icc[0:4] = struct.pack('>I', 160)
-              icc[16:20] = b'RGB '
-              icc[36:40] = b'acsp'
-              for i in range(32):
-                  icc[128 + i] = i + 7
-
-              write_avif('sample.avif', sample_px, 32, 16, False)
-              write_avif('alpha.avif', alpha_px, 32, 16, True)
-              write_avif('metadata.heic', sample_px, 32, 16, False, exif=exif, icc=bytes(icc))
-          old.heif_deinit()
+          lib.heif_deinit()
           '@
           python -c $script
 
@@ -323,11 +232,4 @@ jobs:
           name: libheif-dll
           path: ${{ runner.temp }}\libheif.dll
           archive: false
-          retention-days: 14
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: heif-fixtures
-          path: ${{ runner.temp }}\fixtures\*
-          if-no-files-found: ignore
           retention-days: 14
