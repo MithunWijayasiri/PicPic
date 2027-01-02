@@ -9,6 +9,8 @@
 
 PicPic is an image viewer for Windows that opens a picture and lets you move through its folder. It can also crop, rotate, flip, convert and print.
 
+<p align="center"><img src=".github/preview.webp" alt="PicPic dark theme showing a coastal sunset photo with the file info pane open" width="880" /></p>
+
 ## Features
 
 - Opens JPEG (including `.jfif`), PNG, GIF, BMP, TIFF, TGA, ICO, WebP, SVG, JPEG XL, AVIF and HEIC files, with no codecs to install.
