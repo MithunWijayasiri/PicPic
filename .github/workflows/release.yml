@@ -1,0 +1,205 @@
+name: Release
+
+# Builds, signs and uploads everything a release needs, as a draft. Nothing reaches users before the owner publishes the draft:
+# only then GitHub creates the tag, and installed copies find `latest.json`.
+#
+# Before a run: set `version` in Cargo.toml, merge it and let CI pass. Then run this workflow on main.
+#
+# Secrets:
+#   MINISIGN_SECRET_KEY  the whole text of minisign2.key, the pair of `PUBLIC_KEY` in app/src/feed.rs
+#   MINISIGN_PASSWORD    its password
+#
+# On a pull request that changes this file: the same steps with a throwaway key, without a draft.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+# Not the group build.yml computes when called from here: waiting for each other, both would be cancelled.
+concurrency:
+  group: draft-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          # The updater reads x.y.z only.
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version in Cargo.toml is '$version'"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Ready to release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [[ $GITHUB_REF == refs/heads/main ]] || { echo "::error::run this on main"; exit 1; }
+          tag=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" || tag=$?
+          [[ $tag -ne 0 ]] || { echo "::error::v$VERSION exists: raise the version in Cargo.toml"; exit 1; }
+          # 2: no such tag. Anything else: the question was not answered.
+          [[ $tag -eq 2 ]] || { echo "::error::could not look up the tag v$VERSION"; exit 1; }
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq length)
+          [[ $passed -gt 0 ]] || { echo "::error::CI has not passed on $GITHUB_SHA"; exit 1; }
+
+  build:
+    name: Build
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  sign:
+    name: Sign
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: PicPic-*
+          path: release
+          merge-multiple: true
+          # The portable zip is itself the download.
+          skip-decompress: true
+
+      # Update version and hash together, by hand.
+      - name: Install minisign
+        env:
+          MINISIGN_VERSION: 2.0.1
+          MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/minisign.tar.gz" "https://github.com/jedisct1/minisign/releases/download/$MINISIGN_VERSION/minisign-$MINISIGN_VERSION-linux.tar.gz"
+          echo "$MINISIGN_SHA256  $RUNNER_TEMP/minisign.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/minisign.tar.gz" -C "$RUNNER_TEMP" minisign-linux/x86_64/minisign
+          echo "$RUNNER_TEMP/minisign-linux/x86_64" >> "$GITHUB_PATH"
+
+      - name: Public key
+        run: |
+          key=$(sed -n 's/^pub const PUBLIC_KEY: &str = "\(.*\)";$/\1/p' app/src/feed.rs)
+          [[ -n $key ]] || { echo "::error::no PUBLIC_KEY in app/src/feed.rs"; exit 1; }
+          echo "PUBLIC_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Throwaway key
+        if: github.event_name == 'pull_request'
+        run: |
+          printf 'test\ntest\n' | minisign -G -p "$RUNNER_TEMP/test.pub" -s "$RUNNER_TEMP/minisign2.key"
+          echo "PUBLIC_KEY=$(tail -n 1 "$RUNNER_TEMP/test.pub")" >> "$GITHUB_ENV"
+
+      - name: Release key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          [[ -n $MINISIGN_SECRET_KEY ]] || { echo "::error::the secret MINISIGN_SECRET_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/minisign2.key"
+
+      - name: Sign the setup
+        working-directory: release
+        env:
+          MINISIGN_PASSWORD: ${{ github.event_name == 'pull_request' && 'test' || secrets.MINISIGN_PASSWORD }}
+        run: |
+          [[ -n $MINISIGN_PASSWORD ]] || { echo "::error::the secret MINISIGN_PASSWORD is not set"; exit 1; }
+          minisign -S -s "$RUNNER_TEMP/minisign2.key" -m "PicPic-$VERSION-setup.exe" <<< "$MINISIGN_PASSWORD"
+
+      - name: Delete the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/minisign2.key"
+
+      # What `verify` in app/src/feed.rs asks for: otherwise no installed copy could update.
+      - name: Verify as the updater does
+        working-directory: release
+        run: |
+          setup="PicPic-$VERSION-setup.exe"
+          comment=$(minisign -V -Q -P "$PUBLIC_KEY" -m "$setup")
+          echo "$comment"
+          tr '\t' '\n' <<< "$comment" | grep -qxF "file:$setup"
+
+      - name: Write latest.json
+        working-directory: release
+        run: |
+          setup="PicPic-$VERSION-setup.exe"
+          jq -n --arg version "$VERSION" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$setup" \
+            --arg signature "$(base64 -w0 "$setup.minisig2")" \
+            '{version: $version, platforms: {"windows-x86_64": {url: $url, signature: $signature}}}' | tee latest.json
+
+      # The LGPL asks for the source of these two. The links and hashes are the ones the notices file names.
+      - name: Add the source archives
+        working-directory: release
+        run: |
+          notices=../THIRD-PARTY-NOTICES.txt
+          for name in libheif libde265; do
+            url=$(grep -oE "https://\S+/$name-[0-9.]+\.tar\.gz" "$notices")
+            hash=$(grep -A1 -F "$url" "$notices" | sed -n 's/^ *SHA-256 //p')
+            curl -fsSL --retry 5 --retry-all-errors -O "$url"
+            echo "$hash  ${url##*/}" | sha256sum --check
+          done
+
+      - name: Every file is there
+        working-directory: release
+        run: |
+          ls -l
+          for file in "PicPic-$VERSION-setup.exe" "PicPic-$VERSION-setup.exe.minisig2" "PicPic-$VERSION-portable.zip" latest.json; do
+            [[ -s $file ]] || { echo "::error::missing $file"; exit 1; }
+          done
+          [[ $(find . -type f | wc -l) -eq 6 ]] || { echo "::error::expected 6 files"; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    name: Draft release
+    if: github.event_name == 'workflow_dispatch'
+    needs: [check, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.check.outputs.version }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Create the draft
+        run: |
+          # Also finds a draft, which has no tag yet.
+          if found=$(gh release view "$TAG" 2>&1); then
+            echo "::error::a release or draft $TAG exists: delete the draft first"
+            exit 1
+          fi
+          [[ $found == "release not found" ]] || { echo "::error::could not look up the release $TAG: $found"; exit 1; }
+          cat > notes.md <<EOF
+          Download \`PicPic-$VERSION-setup.exe\` and run it, or unzip \`PicPic-$VERSION-portable.zip\` into a folder you will keep. PicPic needs Windows 10 version 1809 or later, 64-bit (x64).
+
+          The setup is not code-signed, so Windows SmartScreen may warn you: click **More info**, then **Run anyway**.
+
+          The other files are for the built-in updater, and the source code of two bundled libraries.
+          EOF
+          gh release create "$TAG" release/* --draft --target "$GITHUB_SHA" --title "PicPic $VERSION" --notes-file notes.md --generate-notes
